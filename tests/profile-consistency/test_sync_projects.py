@@ -169,13 +169,13 @@ class Rendering(unittest.TestCase):
 
     def test_table_format_escapes_cells(self) -> None:
         text = sp.render(self.projects, OWNER, "table")
-        self.assertIn("| Project | Description | Language | Release | Stars |", text)
+        self.assertIn("| Project | Description | Language | Release |\n", text)
+        self.assertNotIn("Stars", text)
         self.assertIn("| [AI Repo Rules Generator](https://github.com/example/ai-repo-rules-generator) | "
                       "Uses \\| pipes and \\[brackets\\] | Python | "
-                      "![Release](https://img.shields.io/github/v/release/example/ai-repo-rules-generator) | "
-                      "![Stars](https://img.shields.io/github/stars/example/ai-repo-rules-generator) |", text)
+                      "![Release](https://img.shields.io/github/v/release/example/ai-repo-rules-generator) |", text)
         rows = [line for line in text.splitlines() if line.startswith("| [")]
-        self.assertTrue(all(line.count(" | ") == 4 for line in rows))
+        self.assertTrue(all(line.count(" | ") == 3 for line in rows))
 
 
 class Updating(Base):

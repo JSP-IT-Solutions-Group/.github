@@ -19,7 +19,7 @@ descriptions from the repository's "About" text. Projects are sorted by name.
 
 Formats:
   list   "- **[Name](url)** — Description.<br>" + "Language · Licence · release badge"
-  table  | Project | Description | Language | Release | Stars |
+  table  | Project | Description | Language | Release |
 
 It only edits the local file; committing and opening a pull request is left to
 the calling workflow. If the GitHub API is unavailable, nothing is written.
@@ -189,12 +189,11 @@ def render(projects: list[Project], owner: str, fmt: str) -> str:
             lines.append(f"- **[{_md(p.name)}]({p.url})**" + (f" — {desc}" if desc else "") + "<br>")
             lines.append(f"  {meta} · {badge}" if meta else f"  {badge}")
     else:
-        lines += ["| Project | Description | Language | Release | Stars |",
-                  "|---------|-------------|----------|---------|-------|"]
+        lines += ["| Project | Description | Language | Release |",
+                  "|---------|-------------|----------|---------|"]
         for p in projects:
             lines.append(f"| [{_md(p.name)}]({p.url}) | {_md(p.description)} | {_md(p.language) or '—'} | "
-                         f"![Release](https://img.shields.io/github/v/release/{owner}/{p.repo}) | "
-                         f"![Stars](https://img.shields.io/github/stars/{owner}/{p.repo}) |")
+                         f"![Release](https://img.shields.io/github/v/release/{owner}/{p.repo}) |")
     lines += ["", MARK_END]
     return "\n".join(lines)
 

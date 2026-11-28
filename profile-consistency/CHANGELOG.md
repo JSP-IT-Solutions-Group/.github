@@ -5,6 +5,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-11-28
+
+### Changed
+
+- `sync_projects.py` `table` format: the Stars column is removed so the
+  project name and description get more width. The columns are now
+  Project, Description, Language and Release.
+
 ## [1.4.0] - 2026-11-28
 
 ### Added
@@ -83,7 +91,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
   discrepancy.
 - Reusable workflow, weekly scheduled check, synthetic fixtures and tests.
 
-[Unreleased]: https://github.com/JSP-IT-Solutions-Group/.github/compare/profile-consistency-v1.4.0...main
+[Unreleased]: https://github.com/JSP-IT-Solutions-Group/.github/compare/profile-consistency-v1.5.0...main
+[1.5.0]: https://github.com/JSP-IT-Solutions-Group/.github/compare/profile-consistency-v1.4.0...profile-consistency-v1.5.0
 [1.4.0]: https://github.com/JSP-IT-Solutions-Group/.github/compare/profile-consistency-v1.3.0...profile-consistency-v1.4.0
 [1.3.0]: https://github.com/JSP-IT-Solutions-Group/.github/compare/profile-consistency-v1.2.0...profile-consistency-v1.3.0
 [1.2.0]: https://github.com/JSP-IT-Solutions-Group/.github/compare/profile-consistency-v1.1.0...profile-consistency-v1.2.0
