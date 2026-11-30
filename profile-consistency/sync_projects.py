@@ -19,7 +19,8 @@ descriptions from the repository's "About" text. Projects are sorted by name.
 
 Formats:
   list   "- **[Name](url)** — Description.<br>" + "Language · Licence · release badge"
-  table  | Project | Description | Language | Release |
+  table  | Project | Description | Details |
+         Project names do not wrap; Details is "Language<br>release badge".
 
 It only edits the local file; committing and opening a pull request is left to
 the calling workflow. If the GitHub API is unavailable, nothing is written.
@@ -189,11 +190,15 @@ def render(projects: list[Project], owner: str, fmt: str) -> str:
             lines.append(f"- **[{_md(p.name)}]({p.url})**" + (f" — {desc}" if desc else "") + "<br>")
             lines.append(f"  {meta} · {badge}" if meta else f"  {badge}")
     else:
-        lines += ["| Project | Description | Language | Release |",
-                  "|---------|-------------|----------|---------|"]
+        # Non-breaking spaces keep each project name on one line, and the language
+        # and release badge share a column, so the description keeps its width.
+        lines += ["| Project | Description | Details |",
+                  "|---------|-------------|---------|"]
         for p in projects:
-            lines.append(f"| [{_md(p.name)}]({p.url}) | {_md(p.description)} | {_md(p.language) or '—'} | "
-                         f"![Release](https://img.shields.io/github/v/release/{owner}/{p.repo}) |")
+            name = _md(p.name).replace(" ", "&nbsp;")
+            badge = f"![Release](https://img.shields.io/github/v/release/{owner}/{p.repo})"
+            details = f"{_md(p.language)}<br>{badge}" if p.language else badge
+            lines.append(f"| [{name}]({p.url}) | {_md(p.description)} | {details} |")
     lines += ["", MARK_END]
     return "\n".join(lines)
 
