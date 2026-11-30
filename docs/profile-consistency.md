@@ -229,7 +229,7 @@ GitHub. Projects are sorted by name.
 | `projects-format` | Output (between `<!-- github-projects:start -->` / `<!-- github-projects:end -->`) |
 |---|---|
 | `list` | `- **[Name](url)** — Description.<br>` + `Language · Licence · latest-release badge` |
-| `table` | `\| Project \| Description \| Language \| Release \|` with a latest-release badge |
+| `table` | `\| Project \| Description \| Details \|`: project names do not wrap, and Details holds the language above a latest-release badge |
 
 The markers must be added once by hand around the existing list or table; the
 sync refuses to run without them (exit 2) instead of guessing where the list is.

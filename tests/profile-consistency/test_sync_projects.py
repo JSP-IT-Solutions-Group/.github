@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import importlib.util
 import sys
 import tempfile
@@ -169,13 +170,20 @@ class Rendering(unittest.TestCase):
 
     def test_table_format_escapes_cells(self) -> None:
         text = sp.render(self.projects, OWNER, "table")
-        self.assertIn("| Project | Description | Language | Release |\n", text)
+        self.assertIn("| Project | Description | Details |\n", text)
         self.assertNotIn("Stars", text)
-        self.assertIn("| [AI Repo Rules Generator](https://github.com/example/ai-repo-rules-generator) | "
-                      "Uses \\| pipes and \\[brackets\\] | Python | "
+        self.assertIn("| [AI&nbsp;Repo&nbsp;Rules&nbsp;Generator](https://github.com/example/ai-repo-rules-generator) | "
+                      "Uses \\| pipes and \\[brackets\\] | Python<br>"
                       "![Release](https://img.shields.io/github/v/release/example/ai-repo-rules-generator) |", text)
         rows = [line for line in text.splitlines() if line.startswith("| [")]
-        self.assertTrue(all(line.count(" | ") == 3 for line in rows))
+        self.assertTrue(all(line.count(" | ") == 2 for line in rows))
+
+    def test_table_format_without_language(self) -> None:
+        project = next(p for p in self.projects if p.repo == "sbom-release-diff")
+        text = sp.render([dataclasses.replace(project, language="")], OWNER, "table")
+        self.assertIn("| [SBOM&nbsp;Release&nbsp;Diff](https://github.com/example/sbom-release-diff) | "
+                      "Description of sbom-release-diff | "
+                      "![Release](https://img.shields.io/github/v/release/example/sbom-release-diff) |", text)
 
 
 class Updating(Base):

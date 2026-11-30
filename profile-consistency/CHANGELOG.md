@@ -5,6 +5,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-11-30
+
+### Changed
+
+- `sync_projects.py` `table` format: project names no longer wrap (their
+  spaces become non-breaking), and the Language and Release columns are
+  merged into one Details column with the language above the release badge.
+  The project name gets about twice the width and the description keeps its
+  width. The columns are now Project, Description and Details.
+
 ## [1.5.0] - 2026-11-28
 
 ### Changed
