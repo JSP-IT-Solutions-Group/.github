@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import dataclasses
 import importlib.util
+import json
 import sys
 import tempfile
 import unittest
@@ -237,6 +238,96 @@ class Updating(Base):
     def test_unknown_account(self) -> None:
         code, outputs, _ = self.run_sync("--write", api=lambda path: None)
         self.assertEqual((code, outputs["error"]), (2, "true"))
+
+
+GROUPS = {
+    "version": 1,
+    "groups": [
+        {"title": "🧩 Software delivery", "summary": "Release review and CI gates.",
+         "repositories": ["sbom-release-diff", "no-release", "not-published-anywhere"]},
+        {"title": "Empty group", "summary": "", "repositories": ["forked-thing"]},
+    ],
+}
+
+
+class Grouped(Base):
+    def write_groups(self, data) -> str:
+        path = self.tmp / "groups.json"
+        path.write_text(data if isinstance(data, str) else json.dumps(data), encoding="utf-8")
+        return str(path)
+
+    def test_grouped_format(self) -> None:
+        summary = self.tmp / "summary.md"
+        code, outputs, text = self.run_sync("--write", "--groups", self.write_groups(GROUPS),
+                                            "--summary-file", str(summary), fmt="grouped")
+        self.assertEqual((code, outputs["projects"]), (0, "2"))
+        block = text[text.index(sp.MARK_START):text.index(sp.MARK_END)]
+        # A group heading with its summary, and a verified link to the release tag.
+        self.assertIn("#### 🧩 Software delivery\n\nRelease review and CI gates.\n", block)
+        self.assertIn("| [SBOM&nbsp;Release&nbsp;Diff](https://github.com/example/sbom-release-diff) | "
+                      "Description of sbom-release-diff | "
+                      "[v0.1.0](https://github.com/example/sbom-release-diff/releases/tag/v0.1.0)<br>Rust |", block)
+        # Released projects without a group are not dropped.
+        self.assertIn("#### Other published projects", block)
+        self.assertIn("ai-repo-rules-generator/releases/tag/v0.3.0", block)
+        # Unreleased work is separate from released projects, even when a group names it.
+        planned = block[block.index("#### In development"):]
+        self.assertIn("- [No Release](https://github.com/example/no-release): Description of no-release", planned)
+        self.assertIn("- [Draft Only](https://github.com/example/draft-only)", planned)
+        self.assertNotIn("no-release/releases", block)
+        # Groups with no listed members, forks, archived, private and unlicensed repositories never appear.
+        for absent in ("Empty group", "forked-thing", "old-thing", "secret-internal-tool", "sneaky",
+                       "no-licence", "unknown-licence", "template-thing"):
+            self.assertNotIn(absent, block)
+        self.assertIn("Forks and archived repositories are not listed.", block)
+        report = summary.read_text(encoding="utf-8")
+        self.assertIn("**2 in development** (no published release yet): draft-only, no-release", report)
+        self.assertIn("not-published-anywhere, forked-thing", report)
+
+    def test_grouped_is_stable(self) -> None:
+        groups = self.write_groups(GROUPS)
+        self.run_sync("--write", "--groups", groups, fmt="grouped")
+        first = self.profile.read_text(encoding="utf-8")
+        code, outputs, text = self.run_sync("--write", "--groups", groups, fmt="grouped")
+        self.assertEqual((code, outputs["changed"], text), (0, "false", first))
+
+    def test_list_and_table_formats_never_show_unreleased_work(self) -> None:
+        for fmt in ("list", "table"):
+            with self.subTest(fmt=fmt):
+                _, _, text = self.run_sync(fmt=fmt)
+                self.assertNotIn("no-release", text)
+
+    def test_groups_option_rules(self) -> None:
+        code, outputs, text = self.run_sync("--write", fmt="grouped")
+        self.assertEqual((code, outputs["error"], text), (2, "true", PROFILE_LIST))
+        code, outputs, _ = self.run_sync("--groups", self.write_groups(GROUPS), fmt="table")
+        self.assertEqual((code, outputs["error"]), (2, "true"))
+
+    def test_invalid_groups_files(self) -> None:
+        cases = [
+            "{not json",
+            {"version": 2, "groups": GROUPS["groups"]},
+            {"version": 1, "groups": []},
+            {"version": 1, "groups": [{"title": "", "repositories": ["a"]}]},
+            {"version": 1, "groups": [{"title": "A", "repositories": []}]},
+            {"version": 1, "groups": [{"title": "A", "repositories": ["../evil"]}]},
+            {"version": 1, "groups": [{"title": "A", "repositories": ["x"]}, {"title": "a", "repositories": ["y"]}]},
+            {"version": 1, "groups": [{"title": "A", "repositories": ["x"]}, {"title": "B", "repositories": ["X"]}]},
+            {"version": 1, "groups": [{"title": "A", "repositories": ["x"], "url": "https://evil"}]},
+        ]
+        for data in cases:
+            with self.subTest(data=str(data)[:60]):
+                code, outputs, text = self.run_sync("--write", "--groups", self.write_groups(data), fmt="grouped")
+                self.assertEqual((code, outputs["error"], text), (2, "true", PROFILE_LIST))
+        code, _, _ = self.run_sync("--groups", str(self.tmp / "missing.json"), fmt="grouped")
+        self.assertEqual(code, 2)
+
+    def test_group_text_is_escaped(self) -> None:
+        groups = {"version": 1, "groups": [{"title": "<img src=x> [link](javascript:x)",
+                                            "summary": "a | b", "repositories": ["sbom-release-diff"]}]}
+        _, _, text = self.run_sync("--write", "--groups", self.write_groups(groups), fmt="grouped")
+        self.assertIn(r"#### &lt;img src=x&gt; \[link\](javascript:x)", text)
+        self.assertIn(r"a \| b", text)
 
 
 if __name__ == "__main__":

@@ -18,9 +18,14 @@ Names come from the repository name ("sbom-release-diff" → "SBOM Release Diff"
 descriptions from the repository's "About" text. Projects are sorted by name.
 
 Formats:
-  list   "- **[Name](url)** — Description.<br>" + "Language · Licence · release badge"
-  table  | Project | Description | Details |
-         Project names do not wrap; Details is "Language<br>release badge".
+  list     "- **[Name](url)** — Description.<br>" + "Language · Licence · release badge"
+  table    | Project | Description | Details |
+           Project names do not wrap; Details is "Language<br>release badge".
+  grouped  One table per use-case group from a groups file (--groups), with a
+           link to the latest release. Released projects that no group names
+           are listed under "Other published projects". Public, licensed
+           repositories without a published release are listed separately as
+           "In development", so released and planned work are never mixed.
 
 It only edits the local file; committing and opening a pull request is left to
 the calling workflow. If the GitHub API is unavailable, nothing is written.
@@ -76,7 +81,19 @@ class Project:
     description: str
     language: str
     license: str
-    release: str
+    release: str  # tag of the latest published release; "" when there is none
+
+
+@dataclass
+class Group:
+    title: str
+    summary: str
+    repositories: list[str]
+
+
+GROUPS_SCHEMA_VERSION = 1
+MAX_GROUPS = 20
+MAX_GROUP_TEXT = 300
 
 
 # --------------------------------------------------------------------------
@@ -147,7 +164,10 @@ def is_candidate(repo: dict[str, Any], owner: str, exclude: set[str]) -> bool:
             and name.lower() not in {owner.lower(), ".github"} | {e.lower() for e in exclude})
 
 
-def collect_projects(owner: str, api: ApiGet, exclude: set[str]) -> list[Project]:
+def collect_projects(owner: str, api: ApiGet, exclude: set[str],
+                     include_unreleased: bool = False) -> list[Project]:
+    """Licensed public projects. Without a published release they are skipped,
+    or kept with ``release == ""`` when ``include_unreleased`` is set."""
     projects = []
     for repo in list_repositories(owner, api):
         if not is_candidate(repo, owner, exclude):
@@ -156,13 +176,15 @@ def collect_projects(owner: str, api: ApiGet, exclude: set[str]) -> list[Project
         if not licence or licence == "NOASSERTION":
             continue
         release = api(f"/repos/{urllib.parse.quote(owner)}/{urllib.parse.quote(repo['name'])}/releases/latest")
-        if not isinstance(release, dict) or not release.get("tag_name") or release.get("draft"):
+        published = isinstance(release, dict) and bool(release.get("tag_name")) and not release.get("draft")
+        if not published and not include_unreleased:
             continue
         projects.append(Project(
             repo=repo["name"], name=display_name(repo["name"]), url=str(repo.get("html_url") or
                                                                          f"https://github.com/{owner}/{repo['name']}"),
             description=" ".join(str(repo.get("description") or "").split()),
-            language=str(repo.get("language") or ""), license=licence, release=str(release["tag_name"])))
+            language=str(repo.get("language") or ""), license=licence,
+            release=str(release["tag_name"]) if published else ""))
     return sorted(projects, key=lambda p: p.name.lower())
 
 
@@ -176,7 +198,91 @@ def _md(text: str) -> str:
     return text.replace("<", "&lt;").replace(">", "&gt;").replace("|", "\\|")
 
 
-def render(projects: list[Project], owner: str, fmt: str) -> str:
+def load_groups(path: str) -> list[Group]:
+    """Read and validate a use-case groups file (JSON, schema version 1)."""
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise SyncError(f"groups file {path!r} not found") from None
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise SyncError(f"groups file {path!r} is not valid JSON: {exc}") from None
+    if not isinstance(data, dict) or data.get("version") != GROUPS_SCHEMA_VERSION:
+        raise SyncError(f"groups file must be an object with \"version\": {GROUPS_SCHEMA_VERSION}")
+    raw = data.get("groups")
+    if not isinstance(raw, list) or not raw or len(raw) > MAX_GROUPS:
+        raise SyncError(f"groups file needs 1 to {MAX_GROUPS} groups")
+    groups: list[Group] = []
+    seen_titles: set[str] = set()
+    seen_repos: dict[str, str] = {}
+    for index, item in enumerate(raw):
+        where = f"groups[{index}]"
+        if not isinstance(item, dict) or set(item) - {"title", "summary", "repositories"}:
+            raise SyncError(f"{where} must be an object with title, summary and repositories")
+        title, summary, repos = item.get("title"), item.get("summary", ""), item.get("repositories")
+        if not isinstance(title, str) or not title.strip() or len(title) > MAX_GROUP_TEXT:
+            raise SyncError(f"{where}.title must be a non-empty string")
+        if not isinstance(summary, str) or len(summary) > MAX_GROUP_TEXT:
+            raise SyncError(f"{where}.summary must be a string of at most {MAX_GROUP_TEXT} characters")
+        if title.strip().lower() in seen_titles:
+            raise SyncError(f"{where}.title {title!r} is used twice")
+        seen_titles.add(title.strip().lower())
+        if (not isinstance(repos, list) or not repos
+                or not all(isinstance(r, str) and re.fullmatch(r"[A-Za-z0-9_.-]{1,100}", r) for r in repos)):
+            raise SyncError(f"{where}.repositories must be a non-empty list of repository names")
+        for name in repos:
+            if name.lower() in seen_repos:
+                raise SyncError(f"repository {name!r} is in both {seen_repos[name.lower()]!r} and {title!r}")
+            seen_repos[name.lower()] = title
+        groups.append(Group(" ".join(title.split()), " ".join(summary.split()), list(repos)))
+    return groups
+
+
+def _project_table(projects: list[Project], owner: str) -> list[str]:
+    lines = ["| Project | Purpose | Release |", "|---------|---------|---------|"]
+    for p in sorted(projects, key=lambda x: x.name.lower()):
+        name = _md(p.name).replace(" ", "&nbsp;")
+        tag_url = f"{p.url}/releases/tag/{urllib.parse.quote(p.release, safe='')}"
+        release = f"[{_md(p.release)}]({tag_url})" + (f"<br>{_md(p.language)}" if p.language else "")
+        lines.append(f"| [{name}]({p.url}) | {_md(p.description)} | {release} |")
+    return lines
+
+
+def render_grouped(projects: list[Project], owner: str, groups: list[Group]) -> str:
+    released = [p for p in projects if p.release]
+    planned = sorted((p for p in projects if not p.release), key=lambda p: p.name.lower())
+    by_repo = {p.repo.lower(): p for p in released}
+    lines = [MARK_START, f"<!-- Generated from the public GitHub repositories of {owner} by the weekly profile "
+             "sync, grouped by the profile repository's groups file. Edit a description in the repository's "
+             "About text and a group in the groups file; edits here are overwritten. -->", ""]
+    used: set[str] = set()
+    for group in groups:
+        members = [by_repo[r.lower()] for r in group.repositories if r.lower() in by_repo]
+        if not members:
+            continue
+        used.update(p.repo.lower() for p in members)
+        lines += [f"#### {_md(group.title)}", ""]
+        if group.summary:
+            lines += [_md(group.summary), ""]
+        lines += _project_table(members, owner) + [""]
+    others = [p for p in released if p.repo.lower() not in used]
+    if others:
+        lines += ["#### Other published projects", ""] + _project_table(others, owner) + [""]
+    if planned:
+        lines += ["#### In development", "",
+                  "Public repositories with an open-source licence but no published release yet. They are "
+                  "work in progress and not ready for production use.", ""]
+        for p in planned:
+            desc = _md(p.description)
+            lines.append(f"- [{_md(p.name)}]({p.url})" + (f": {desc}" if desc else ""))
+        lines.append("")
+    lines += ["Forks and archived repositories are not listed.", "", MARK_END]
+    return "\n".join(lines)
+
+
+def render(projects: list[Project], owner: str, fmt: str, groups: list[Group] | None = None) -> str:
+    if fmt == "grouped":
+        return render_grouped(projects, owner, groups or [])
+    projects = [p for p in projects if p.release]
     lines = [MARK_START, f"<!-- Generated from the public GitHub repositories of {owner} by the weekly profile "
              "sync. Edit a description in the repository's About text; edits here are overwritten. -->", ""]
     if fmt == "list":
@@ -233,7 +339,8 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     p = argparse.ArgumentParser(prog="sync_projects.py", description=__doc__.split("\n\n")[0])
     p.add_argument("--profile", required=True, help="README to update")
     p.add_argument("--owner", required=True, help="GitHub account whose public repositories are listed")
-    p.add_argument("--format", choices=("list", "table"), default="list")
+    p.add_argument("--format", choices=("list", "table", "grouped"), default="list")
+    p.add_argument("--groups", default="", help="use-case groups file (JSON) for --format grouped")
     p.add_argument("--exclude", default="", help="comma-separated repository names to leave out")
     p.add_argument("--write", action="store_true", help="write changes (default: dry run)")
     p.add_argument("--pr-body", default="", help="write a pull request description here")
@@ -269,8 +376,20 @@ def main(argv: list[str] | None = None, api: ApiGet | None = None) -> int:
         _outputs(args.github_output, changed="false", unavailable="false", error="true")
         return 2
     exclude = {e.strip() for e in args.exclude.split(",") if e.strip()}
+    groups: list[Group] = []
     try:
-        projects = collect_projects(args.owner, api, exclude)
+        if args.format == "grouped":
+            if not args.groups:
+                raise SyncError("--format grouped needs --groups FILE")
+            groups = load_groups(args.groups)
+        elif args.groups:
+            raise SyncError("--groups is only used with --format grouped")
+    except SyncError as exc:
+        _emit(args.summary_file, f"## Projects sync: ❌ {exc}")
+        _outputs(args.github_output, changed="false", unavailable="false", error="true")
+        return 2
+    try:
+        projects = collect_projects(args.owner, api, exclude, include_unreleased=args.format == "grouped")
     except Unavailable as exc:
         _emit(args.summary_file, f"## Projects sync: ⚠️ GitHub data unavailable, nothing changed\n\n{exc}")
         _outputs(args.github_output, changed="false", unavailable="true", error="false")
@@ -282,7 +401,8 @@ def main(argv: list[str] | None = None, api: ApiGet | None = None) -> int:
 
     original = profile.read_text(encoding="utf-8")
     try:
-        updated, changes = update_profile(original, render(projects, args.owner, args.format), args.owner)
+        updated, changes = update_profile(original, render(projects, args.owner, args.format, groups),
+                                          args.owner)
     except SyncError as exc:
         _emit(args.summary_file, f"## Projects sync: ❌ cannot update `{args.profile}`\n\n{exc}")
         _outputs(args.github_output, changed="false", unavailable="false", error="true")
@@ -291,9 +411,20 @@ def main(argv: list[str] | None = None, api: ApiGet | None = None) -> int:
     if changed and args.write:
         profile.write_text(updated, encoding="utf-8", newline="\n")
     status = ("✏️ profile updated" if args.write else "✏️ changes needed (dry run)") if changed else "✅ up to date"
+    planned = [p for p in projects if not p.release]
+    projects = [p for p in projects if p.release]
     lines = [f"## Projects sync: {status}", "",
              f"**{len(projects)} published open-source projects** in the public repositories of `{args.owner}`: "
              + (", ".join(p.repo for p in projects) or "none"), ""]
+    if planned:
+        lines += [f"**{len(planned)} in development** (no published release yet): "
+                  + ", ".join(p.repo for p in planned), ""]
+    if groups:
+        listed = {p.repo.lower() for p in projects} | {p.repo.lower() for p in planned}
+        stale = [r for g in groups for r in g.repositories if r.lower() not in listed]
+        if stale:
+            lines += ["Groups file names repositories that are not listed (not public, not licensed, "
+                      "excluded or renamed): " + ", ".join(stale), ""]
     lines += [f"- {c}" for c in changes] if changed else ["No changes needed."]
     _emit(args.summary_file, "\n".join(lines))
     if args.pr_body and changed:

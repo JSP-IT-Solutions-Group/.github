@@ -34,9 +34,13 @@ on:
         type: string
         default: ""
       projects-format:
-        description: "Project list format: list or table."
+        description: "Project list format: list, table or grouped (grouped needs projects-groups)."
         type: string
         default: list
+      projects-groups:
+        description: Use-case groups file (JSON) in the calling repository, for projects-format grouped.
+        type: string
+        default: ""
       projects-exclude:
         description: Comma-separated repository names to leave out of the project list.
         type: string
@@ -157,6 +161,7 @@ jobs:
           PROJECTS_OWNER: ${{ inputs.projects-owner }}
           PROJECTS_FORMAT: ${{ inputs.projects-format }}
           PROJECTS_EXCLUDE: ${{ inputs.projects-exclude }}
+          PROJECTS_GROUPS: ${{ inputs.projects-groups }}
           SYNC_ATTEMPTS: ${{ inputs.attempts }}
           SYNC_RETRY_DELAY: ${{ inputs.retry-delay-seconds }}
           # Read-only use of the GitHub API (public repositories and releases).
@@ -169,8 +174,10 @@ jobs:
           for attempt in $(seq 1 "$attempts"); do
             : > "$out"; : > "$summary"
             status=0
+            groups_args=()
+            if [ -n "$PROJECTS_GROUPS" ]; then groups_args=(--groups "$PROJECTS_GROUPS"); fi
             python3 "$PROJECTS_TOOL" --profile "$PROFILE_PATH" --owner "$PROJECTS_OWNER" \
-              --format "$PROJECTS_FORMAT" --exclude "$PROJECTS_EXCLUDE" --write \
+              --format "$PROJECTS_FORMAT" --exclude "$PROJECTS_EXCLUDE" "${groups_args[@]}" --write \
               --pr-body "$RUNNER_TEMP/pr-body-projects.md" \
               --summary-file "$summary" --github-output "$out" || status=$?
             echo "Attempt $attempt/$attempts: projects sync exit code $status (0 done, 2 profile error, 3 GitHub unavailable)"

@@ -230,6 +230,7 @@ GitHub. Projects are sorted by name.
 |---|---|
 | `list` | `- **[Name](url)** — Description.<br>` + `Language · Licence · latest-release badge` |
 | `table` | `\| Project \| Description \| Details \|`: project names do not wrap, and Details holds the language above a latest-release badge |
+| `grouped` | One `\| Project \| Purpose \| Release \|` table per use-case group from `projects-groups`, with a link to the latest release tag. Ungrouped released projects go under "Other published projects"; public licensed repositories without a release are listed under "In development". |
 
 The markers must be added once by hand around the existing list or table; the
 sync refuses to run without them (exit 2) instead of guessing where the list is.
@@ -238,8 +239,26 @@ sync refuses to run without them (exit 2) instead of guessing where the list is.
 |---|---|---|
 | `catalogue` | `true` | Also sync the JSP-Product counts and solution list. |
 | `projects-owner` | — | GitHub account to list projects from. Empty skips the projects sync. |
-| `projects-format` | `list` | `list` or `table`. |
+| `projects-format` | `list` | `list`, `table` or `grouped`. |
+| `projects-groups` | — | Use-case groups file in the calling repository; required for `grouped`, rejected otherwise. |
 | `projects-exclude` | — | Comma-separated repository names to leave out. |
+
+**Use-case groups file** (`grouped` format): a reviewed JSON file in the profile
+repository, so the grouping is a deliberate, versioned decision rather than a
+guess. Each repository may appear in one group only, and group titles and
+summaries are escaped like the rest of the block. Groups without a listed member
+are omitted, and repositories named in the file but not listed are reported in
+the sync summary.
+
+```json
+{
+  "version": 1,
+  "groups": [
+    {"title": "🔌 Integration", "summary": "Building blocks and checks for system integrations.",
+     "repositories": ["integration-contract-tester", "webhook-delivery-kit"]}
+  ]
+}
+```
 
 **Repositories with required status checks:** pull requests opened with
 `GITHUB_TOKEN` do not start other workflows, so a required check would never
