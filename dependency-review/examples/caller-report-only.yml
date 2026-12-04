@@ -1,0 +1,18 @@
+# Report-only caller: write the job summary but never fail the pull request.
+# Useful while a repository evaluates the policy.
+name: Dependency review (report only)
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-review:
+    permissions:
+      contents: read
+    uses: JSP-IT-Solutions-Group/.github/.github/workflows/dependency-review.yml@dependency-review-v1
+    with:
+      tooling-ref: dependency-review-v1
+      enforce: false

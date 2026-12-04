@@ -1,0 +1,25 @@
+# Strict caller: moderate or worse advisories in any scope, an approved license
+# list, unknown licenses as failures, a denied package, and a failure when the
+# repository cannot use dependency review at all. Also runs in merge queues.
+name: Dependency review
+
+on:
+  pull_request:
+  merge_group:
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-review:
+    permissions:
+      contents: read
+    uses: JSP-IT-Solutions-Group/.github/.github/workflows/dependency-review.yml@dependency-review-v1
+    with:
+      tooling-ref: dependency-review-v1
+      fail-on-severity: moderate
+      fail-on-scopes: runtime,development,unknown
+      allow-licenses: MIT,Apache-2.0,BSD-2-Clause,BSD-3-Clause,ISC,0BSD
+      fail-on-unknown-license: true
+      deny-packages: pkg:npm/example-denied-package
+      fail-on-unavailable: true

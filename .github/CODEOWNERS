@@ -1,4 +1,4 @@
-# Review ownership for shared release-readiness automation.
+# Review ownership for shared release-readiness and dependency-review automation.
 # Replace with a maintainers team once one exists in the organization.
 /.github/workflows/release-readiness*.yml  @JSP-IT
 /.github/dependabot.yml                    @JSP-IT
@@ -7,3 +7,8 @@
 /tests/release-readiness/                  @JSP-IT
 /workflow-templates/release-readiness*     @JSP-IT
 /docs/release-readiness.md                 @JSP-IT
+/.github/workflows/dependency-review*.yml  @JSP-IT
+/dependency-review/                        @JSP-IT
+/tests/dependency-review/                  @JSP-IT
+/workflow-templates/dependency-review*     @JSP-IT
+/docs/dependency-review.md                 @JSP-IT

@@ -1,0 +1,107 @@
+[
+  {
+    "change_type": "added",
+    "manifest": "package-lock.json",
+    "ecosystem": "npm",
+    "name": "synthetic-http",
+    "version": "1.0.0",
+    "package_url": "pkg:npm/synthetic-http@1.0.0",
+    "license": "MIT",
+    "source_repository_url": null,
+    "scope": "runtime",
+    "vulnerabilities": [
+      {
+        "severity": "high",
+        "advisory_ghsa_id": "GHSA-xxxx-xxxx-xxxx",
+        "advisory_summary": "Synthetic request smuggling advisory",
+        "advisory_url": "https://github.com/advisories/GHSA-xxxx-xxxx-xxxx"
+      }
+    ]
+  },
+  {
+    "change_type": "added",
+    "manifest": "package-lock.json",
+    "ecosystem": "npm",
+    "name": "synthetic-lint",
+    "version": "3.2.1",
+    "package_url": "pkg:npm/synthetic-lint@3.2.1",
+    "license": "MIT",
+    "source_repository_url": null,
+    "scope": "development",
+    "vulnerabilities": [
+      {
+        "severity": "critical",
+        "advisory_ghsa_id": "GHSA-xxxx-xxxx-xxxw",
+        "advisory_summary": "Synthetic advisory in a development tool",
+        "advisory_url": "https://github.com/advisories/GHSA-xxxx-xxxx-xxxw"
+      }
+    ]
+  },
+  {
+    "change_type": "added",
+    "manifest": "requirements.txt",
+    "ecosystem": "pip",
+    "name": "synthetic-copyleft",
+    "version": "1.1.0",
+    "package_url": "pkg:pypi/synthetic-copyleft@1.1.0",
+    "license": "GPL-3.0-only",
+    "source_repository_url": null,
+    "scope": "runtime",
+    "vulnerabilities": []
+  },
+  {
+    "change_type": "added",
+    "manifest": "requirements.txt",
+    "ecosystem": "pip",
+    "name": "synthetic-unlicensed",
+    "version": "0.0.1",
+    "package_url": "pkg:pypi/synthetic-unlicensed@0.0.1",
+    "license": null,
+    "source_repository_url": null,
+    "scope": "runtime",
+    "vulnerabilities": []
+  },
+  {
+    "change_type": "added",
+    "manifest": "src/App/App.csproj",
+    "ecosystem": "nuget",
+    "name": "synthetic-dual",
+    "version": "5.0.0",
+    "package_url": "pkg:nuget/synthetic-dual@5.0.0",
+    "license": "MIT OR GPL-2.0-only",
+    "source_repository_url": null,
+    "scope": "runtime",
+    "vulnerabilities": []
+  },
+  {
+    "change_type": "added",
+    "manifest": "package-lock.json",
+    "ecosystem": "npm",
+    "name": "synthetic-low",
+    "version": "1.0.0",
+    "package_url": "pkg:npm/synthetic-low@1.0.0",
+    "license": "MIT",
+    "source_repository_url": null,
+    "scope": "runtime",
+    "vulnerabilities": [
+      {
+        "severity": "low",
+        "advisory_ghsa_id": "GHSA-xxxx-xxxx-xxxv",
+        "advisory_summary": "Synthetic low severity advisory",
+        "advisory_url": "https://github.com/advisories/GHSA-xxxx-xxxx-xxxv"
+      }
+    ]
+  },
+  {
+    "change_type": "removed",
+    "manifest": "package-lock.json",
+    "ecosystem": "npm",
+    "name": "synthetic-old-http",
+    "version": "0.9.0",
+    "package_url": "pkg:npm/synthetic-old-http@0.9.0",
+    "license": "MIT",
+    "source_repository_url": null,
+    "scope": "runtime",
+    "vulnerabilities": []
+  }
+]

@@ -1,0 +1,157 @@
+# Reusable, opt-in dependency review for JSP-IT Solutions Group repositories.
+#
+# Read-only: it asks GitHub's dependency review API which dependencies a pull
+# request adds or removes, reports their known advisories and declared licenses
+# in the job summary, and applies the configured policy. It never checks out,
+# builds or runs code from the pull request, never uses secrets beyond the
+# job's read-only GITHUB_TOKEN, and never changes repository or organization
+# settings.
+#
+# Documentation: docs/dependency-review.md
+# Owner:         JSP-IT Solutions Group maintainers (see CODEOWNERS)
+#
+# Usage (call it from a `pull_request` workflow; pin both refs to the same tag
+# or commit SHA):
+#
+#   jobs:
+#     dependency-review:
+#       uses: JSP-IT-Solutions-Group/.github/.github/workflows/dependency-review.yml@dependency-review-v1
+#       with:
+#         tooling-ref: dependency-review-v1
+
+name: Dependency review
+
+on:
+  workflow_call:
+    inputs:
+      fail-on-severity:
+        description: "Fail when an added dependency has an advisory of this severity or higher: low, moderate, high, critical or none."
+        type: string
+        default: high
+      fail-on-scopes:
+        description: "Comma-separated dependency scopes the severity rule applies to: runtime, development, unknown."
+        type: string
+        default: runtime
+      allow-licenses:
+        description: Comma-separated SPDX identifiers; any other declared license is a violation. Cannot be combined with deny-licenses.
+        type: string
+        default: ""
+      deny-licenses:
+        description: Comma-separated SPDX identifiers that are violations. Cannot be combined with allow-licenses.
+        type: string
+        default: ""
+      fail-on-unknown-license:
+        description: Treat added dependencies without a recognisable SPDX license as violations (otherwise they are listed only).
+        type: boolean
+        default: false
+      deny-packages:
+        description: Comma-separated package URLs (pkg:npm/name, optionally with @version) that must not be added.
+        type: string
+        default: ""
+      fail-on-unavailable:
+        description: Fail when dependency review is not available for the repository (otherwise the result is skip).
+        type: boolean
+        default: false
+      base-ref:
+        description: Base commit to compare. Default is the pull request (or merge group) base.
+        type: string
+        default: ""
+      head-ref:
+        description: Head commit to compare. Default is the pull request (or merge group) head.
+        type: string
+        default: ""
+      enforce:
+        description: Fail the job when the result is fail or error. Set false to only report.
+        type: boolean
+        default: true
+      tooling-ref:
+        description: Ref of JSP-IT-Solutions-Group/.github to load the reviewer from. Use the same ref as in `uses:`.
+        type: string
+        default: dependency-review-v1
+      runs-on:
+        description: Runner label. The runner needs Python 3.11 or newer and HTTPS access to the GitHub API.
+        type: string
+        default: ubuntu-24.04
+    outputs:
+      status:
+        description: "available, unavailable, not-applicable or error."
+        value: ${{ jobs.review.outputs.status }}
+      result:
+        description: "pass, fail, skip or error."
+        value: ${{ jobs.review.outputs.result }}
+      added:
+        description: Number of added dependencies (empty unless status is available).
+        value: ${{ jobs.review.outputs.added }}
+      vulnerable:
+        description: Number of added dependencies with known advisories (empty unless status is available).
+        value: ${{ jobs.review.outputs.vulnerable }}
+      violations:
+        description: Number of policy violations (empty unless status is available).
+        value: ${{ jobs.review.outputs.violations }}
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    name: Dependency review
+    runs-on: ${{ inputs.runs-on }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      status: ${{ steps.review.outputs.status }}
+      result: ${{ steps.review.outputs.result }}
+      added: ${{ steps.review.outputs.added }}
+      vulnerable: ${{ steps.review.outputs.vulnerable }}
+      violations: ${{ steps.review.outputs.violations }}
+    steps:
+      - name: Check out the dependency-review tooling (not the pull request)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: JSP-IT-Solutions-Group/.github
+          ref: ${{ inputs.tooling-ref }}
+          path: .dependency-review-tooling
+          persist-credentials: false
+          sparse-checkout: dependency-review
+
+      - name: Review dependency changes
+        id: review
+        shell: bash
+        env:
+          DR_TOOL: ${{ github.workspace }}/.dependency-review-tooling/dependency-review/dependency_review.py
+          DR_TOKEN: ${{ github.token }}
+          DR_FAIL_ON_SEVERITY: ${{ inputs.fail-on-severity }}
+          DR_FAIL_ON_SCOPES: ${{ inputs.fail-on-scopes }}
+          DR_ALLOW_LICENSES: ${{ inputs.allow-licenses }}
+          DR_DENY_LICENSES: ${{ inputs.deny-licenses }}
+          DR_FAIL_ON_UNKNOWN_LICENSE: ${{ inputs.fail-on-unknown-license }}
+          DR_DENY_PACKAGES: ${{ inputs.deny-packages }}
+          DR_FAIL_ON_UNAVAILABLE: ${{ inputs.fail-on-unavailable }}
+          DR_BASE_REF: ${{ inputs.base-ref }}
+          DR_HEAD_REF: ${{ inputs.head-ref }}
+          DR_ENFORCE: ${{ inputs.enforce }}
+        run: |
+          set -uo pipefail
+          if ! command -v python3 >/dev/null 2>&1; then
+            echo "::error title=Dependency review::python3 (3.11 or newer) is required on the runner"
+            { echo "status=error"; echo "result=error"; } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          status=0
+          python3 -I "$DR_TOOL" --summary-file "$GITHUB_STEP_SUMMARY" --github-output "$GITHUB_OUTPUT" || status=$?
+          echo "Reviewer exit code: $status (0 = pass or skip, 1 = fail or error)"
+          if ! grep -q '^result=' "$GITHUB_OUTPUT"; then
+            echo "::error title=Dependency review::The reviewer did not produce a result (exit code $status)"
+            { echo "status=error"; echo "result=error"; } >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Enforce the result
+        if: inputs.enforce && (steps.review.outputs.result == 'fail' || steps.review.outputs.result == 'error')
+        shell: bash
+        env:
+          RESULT: ${{ steps.review.outputs.result }}
+          STATUS: ${{ steps.review.outputs.status }}
+        run: |
+          echo "::error title=Dependency review::Result is '${RESULT}' (status '${STATUS}'). Open the job summary for details."
+          exit 1

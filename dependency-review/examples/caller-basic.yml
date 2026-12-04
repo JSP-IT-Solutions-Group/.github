@@ -1,0 +1,17 @@
+# Basic caller: report every pull request's dependency changes and fail on
+# high or critical advisories in runtime dependencies.
+name: Dependency review
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-review:
+    permissions:
+      contents: read
+    uses: JSP-IT-Solutions-Group/.github/.github/workflows/dependency-review.yml@dependency-review-v1
+    with:
+      tooling-ref: dependency-review-v1
