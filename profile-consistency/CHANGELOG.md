@@ -5,6 +5,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-12-04
+
+### Changed
+
+- The `grouped` format uses the same table layout as `table`: `| Project |
+  Description | Details |`, where Details holds the language above a
+  latest-release badge, so grouped and ungrouped profiles look alike. The
+  `Purpose` and `Release` columns and the release tag link are gone.
+
 ## [1.7.0] - 2026-12-04
 
 ### Added
@@ -121,7 +130,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
   discrepancy.
 - Reusable workflow, weekly scheduled check, synthetic fixtures and tests.
 
-[Unreleased]: https://github.com/JSP-IT-Solutions-Group/.github/compare/profile-consistency-v1.5.0...main
+[Unreleased]: https://github.com/JSP-IT-Solutions-Group/.github/compare/profile-consistency-v1.7.1...main
 [1.5.0]: https://github.com/JSP-IT-Solutions-Group/.github/compare/profile-consistency-v1.4.0...profile-consistency-v1.5.0
 [1.4.0]: https://github.com/JSP-IT-Solutions-Group/.github/compare/profile-consistency-v1.3.0...profile-consistency-v1.4.0
 [1.3.0]: https://github.com/JSP-IT-Solutions-Group/.github/compare/profile-consistency-v1.2.0...profile-consistency-v1.3.0
