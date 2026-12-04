@@ -262,14 +262,16 @@ class Grouped(Base):
                                             "--summary-file", str(summary), fmt="grouped")
         self.assertEqual((code, outputs["projects"]), (0, "2"))
         block = text[text.index(sp.MARK_START):text.index(sp.MARK_END)]
-        # A group heading with its summary, and a verified link to the release tag.
-        self.assertIn("#### 🧩 Software delivery\n\nRelease review and CI gates.\n", block)
+        # A group heading with its summary, and the same layout as the `table` format.
+        self.assertIn("#### 🧩 Software delivery\n\nRelease review and CI gates.\n\n"
+                      "| Project | Description | Details |\n|---------|-------------|---------|\n", block)
         self.assertIn("| [SBOM&nbsp;Release&nbsp;Diff](https://github.com/example/sbom-release-diff) | "
                       "Description of sbom-release-diff | "
-                      "[v0.1.0](https://github.com/example/sbom-release-diff/releases/tag/v0.1.0)<br>Rust |", block)
+                      "Rust<br>![Release](https://img.shields.io/github/v/release/example/sbom-release-diff) |", block)
+        self.assertNotIn("Purpose", block)
         # Released projects without a group are not dropped.
         self.assertIn("#### Other published projects", block)
-        self.assertIn("ai-repo-rules-generator/releases/tag/v0.3.0", block)
+        self.assertIn("![Release](https://img.shields.io/github/v/release/example/ai-repo-rules-generator)", block)
         # Unreleased work is separate from released projects, even when a group names it.
         planned = block[block.index("#### In development"):]
         self.assertIn("- [No Release](https://github.com/example/no-release): Description of no-release", planned)

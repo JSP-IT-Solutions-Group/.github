@@ -230,7 +230,7 @@ GitHub. Projects are sorted by name.
 |---|---|
 | `list` | `- **[Name](url)** — Description.<br>` + `Language · Licence · latest-release badge` |
 | `table` | `\| Project \| Description \| Details \|`: project names do not wrap, and Details holds the language above a latest-release badge |
-| `grouped` | One `\| Project \| Purpose \| Release \|` table per use-case group from `projects-groups`, with a link to the latest release tag. Ungrouped released projects go under "Other published projects"; public licensed repositories without a release are listed under "In development". |
+| `grouped` | One table per use-case group from `projects-groups`, in the same layout as `table` (Project, Description, and Details with the language above a latest-release badge). Ungrouped released projects go under "Other published projects"; public licensed repositories without a release are listed under "In development". |
 
 The markers must be added once by hand around the existing list or table; the
 sync refuses to run without them (exit 2) instead of guessing where the list is.

@@ -21,8 +21,8 @@ Formats:
   list     "- **[Name](url)** — Description.<br>" + "Language · Licence · release badge"
   table    | Project | Description | Details |
            Project names do not wrap; Details is "Language<br>release badge".
-  grouped  One table per use-case group from a groups file (--groups), with a
-           link to the latest release. Released projects that no group names
+  grouped  One table per use-case group from a groups file (--groups), in the
+           same layout as `table`. Released projects that no group names
            are listed under "Other published projects". Public, licensed
            repositories without a published release are listed separately as
            "In development", so released and planned work are never mixed.
@@ -238,12 +238,17 @@ def load_groups(path: str) -> list[Group]:
 
 
 def _project_table(projects: list[Project], owner: str) -> list[str]:
-    lines = ["| Project | Purpose | Release |", "|---------|---------|---------|"]
-    for p in sorted(projects, key=lambda x: x.name.lower()):
+    """The `table` layout, also used for each group of the `grouped` format.
+
+    Non-breaking spaces keep each project name on one line, and the language
+    and release badge share the Details column, so the description keeps its width.
+    """
+    lines = ["| Project | Description | Details |", "|---------|-------------|---------|"]
+    for p in projects:
         name = _md(p.name).replace(" ", "&nbsp;")
-        tag_url = f"{p.url}/releases/tag/{urllib.parse.quote(p.release, safe='')}"
-        release = f"[{_md(p.release)}]({tag_url})" + (f"<br>{_md(p.language)}" if p.language else "")
-        lines.append(f"| [{name}]({p.url}) | {_md(p.description)} | {release} |")
+        badge = f"![Release](https://img.shields.io/github/v/release/{owner}/{p.repo})"
+        details = f"{_md(p.language)}<br>{badge}" if p.language else badge
+        lines.append(f"| [{name}]({p.url}) | {_md(p.description)} | {details} |")
     return lines
 
 
@@ -263,10 +268,11 @@ def render_grouped(projects: list[Project], owner: str, groups: list[Group]) -> 
         lines += [f"#### {_md(group.title)}", ""]
         if group.summary:
             lines += [_md(group.summary), ""]
-        lines += _project_table(members, owner) + [""]
+        lines += _project_table(sorted(members, key=lambda x: x.name.lower()), owner) + [""]
     others = [p for p in released if p.repo.lower() not in used]
     if others:
-        lines += ["#### Other published projects", ""] + _project_table(others, owner) + [""]
+        lines += ["#### Other published projects", ""] + _project_table(
+            sorted(others, key=lambda x: x.name.lower()), owner) + [""]
     if planned:
         lines += ["#### In development", "",
                   "Public repositories with an open-source licence but no published release yet. They are "
@@ -296,15 +302,7 @@ def render(projects: list[Project], owner: str, fmt: str, groups: list[Group] | 
             lines.append(f"- **[{_md(p.name)}]({p.url})**" + (f" — {desc}" if desc else "") + "<br>")
             lines.append(f"  {meta} · {badge}" if meta else f"  {badge}")
     else:
-        # Non-breaking spaces keep each project name on one line, and the language
-        # and release badge share a column, so the description keeps its width.
-        lines += ["| Project | Description | Details |",
-                  "|---------|-------------|---------|"]
-        for p in projects:
-            name = _md(p.name).replace(" ", "&nbsp;")
-            badge = f"![Release](https://img.shields.io/github/v/release/{owner}/{p.repo})"
-            details = f"{_md(p.language)}<br>{badge}" if p.language else badge
-            lines.append(f"| [{name}]({p.url}) | {_md(p.description)} | {details} |")
+        lines += _project_table(projects, owner)
     lines += ["", MARK_END]
     return "\n".join(lines)
 
