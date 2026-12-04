@@ -49,11 +49,15 @@ Our Open-Source Philosophy says what we value; these principles describe how we 
 - **Dependency licensing:** Check a dependency's license before adding it, keep the required notices, and avoid combining code under incompatible licenses.
 - **Upstream contribution etiquette:** Follow each project's contribution guide, code of conduct and policy on AI-assisted contributions. Discuss larger changes in an issue first, keep pull requests focused, and respect maintainers' decisions and time.
 
-## 🌍 Collaboration & Contributions
+## 🌍 How to Collaborate
 
-This organization serves as a shared environment for software engineering and collaborative development.
+This organization serves as a shared environment for software engineering and collaborative development. We welcome constructive technical discussions, practical ideas, and contributions that align with each repository's goals. Our public projects are listed on the [JSP-IT GitHub](https://github.com/JSP-IT?tab=repositories) account.
 
-We welcome constructive technical discussions, practical ideas, and contributions that align with each repository's goals and contribution guidelines.
+- **Report a problem:** Open an issue in the repository concerned. Describe the version, the steps to reproduce, and what you expected to happen. Never include credentials, personal data or other confidential information.
+- **Report a security vulnerability privately:** Do not open a public issue. Use **Security → Report a vulnerability** in the repository ([how it works](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/report-privately)), and follow the repository's `SECURITY.md` where it has one.
+- **Propose an improvement:** Open an issue first for larger changes, so that the approach can be agreed before work starts. Small fixes can go straight to a pull request.
+- **Contribute code or documentation:** Fork the repository and open a focused pull request. Describe what changed and how you tested it, and make sure the checks pass. Every change is reviewed before it is merged, as described in the Engineering Principles above.
+- **Project rules come first:** A repository's own README, contribution guide, security policy and license take precedence over this general guidance.
 
 Our work may include original software, integrations, internal development tools, and improvements to existing open-source projects.
 
