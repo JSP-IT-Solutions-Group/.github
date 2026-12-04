@@ -1,0 +1,7 @@
+{
+  "name": "JSP-IT dependency review",
+  "description": "Read-only review of dependencies added by a pull request: known advisories and declared licenses in the job summary, with a configurable failure policy. Runs no pull request code.",
+  "iconName": "octicon shield-check",
+  "categories": ["Automation"],
+  "labels": ["security", "dependencies"]
+}

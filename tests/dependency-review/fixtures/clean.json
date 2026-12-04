@@ -1,0 +1,38 @@
+[
+  {
+    "change_type": "added",
+    "manifest": "package-lock.json",
+    "ecosystem": "npm",
+    "name": "synthetic-format",
+    "version": "2.1.0",
+    "package_url": "pkg:npm/synthetic-format@2.1.0",
+    "license": "MIT",
+    "source_repository_url": null,
+    "scope": "runtime",
+    "vulnerabilities": []
+  },
+  {
+    "change_type": "added",
+    "manifest": "package-lock.json",
+    "ecosystem": "npm",
+    "name": "synthetic-test-helper",
+    "version": "0.4.2",
+    "package_url": "pkg:npm/synthetic-test-helper@0.4.2",
+    "license": "Apache-2.0",
+    "source_repository_url": null,
+    "scope": "development",
+    "vulnerabilities": []
+  },
+  {
+    "change_type": "removed",
+    "manifest": "package-lock.json",
+    "ecosystem": "npm",
+    "name": "synthetic-format",
+    "version": "2.0.3",
+    "package_url": "pkg:npm/synthetic-format@2.0.3",
+    "license": "MIT",
+    "source_repository_url": null,
+    "scope": "runtime",
+    "vulnerabilities": []
+  }
+]

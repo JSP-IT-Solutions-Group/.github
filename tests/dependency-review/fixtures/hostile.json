@@ -1,0 +1,21 @@
+[
+  {
+    "change_type": "added",
+    "manifest": "a|b.json",
+    "ecosystem": "npm",
+    "name": "evil|name`<img src=x>@team",
+    "version": "1.0.0\n::error::fake",
+    "package_url": "pkg:npm/evil|name`<img src=x>@team@1.0.0\n::error::fake",
+    "license": "MIT\u202e",
+    "source_repository_url": null,
+    "scope": "runtime",
+    "vulnerabilities": [
+      {
+        "severity": "high",
+        "advisory_ghsa_id": "GHSA-xxxx-xxxx-xxxx",
+        "advisory_summary": "<script>alert(1)</script> | [link](javascript:x)",
+        "advisory_url": "https://github.com/advisories/GHSA-xxxx-xxxx-xxxx"
+      }
+    ]
+  }
+]

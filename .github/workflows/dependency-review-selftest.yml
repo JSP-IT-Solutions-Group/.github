@@ -1,0 +1,139 @@
+# Self-test for the reusable dependency-review workflow and its reviewer.
+# Runs only in this repository; it does not publish or change anything.
+
+name: Dependency review self-test
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/dependency-review*.yml"
+      - "dependency-review/**"
+      - "tests/dependency-review/**"
+      - "workflow-templates/dependency-review*"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/dependency-review*.yml"
+      - "dependency-review/**"
+      - "tests/dependency-review/**"
+      - "workflow-templates/dependency-review*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-review-selftest-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint workflows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install actionlint (checksum verified)
+        env:
+          ACTIONLINT_VERSION: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/actionlint.tar.gz"
+          curl -fsSL --retry 3 -o "$archive" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "${ACTIONLINT_SHA256}  ${archive}" | sha256sum --check --strict -
+          tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
+      - name: Run actionlint (includes shellcheck on run scripts)
+        run: |
+          "$RUNNER_TEMP/actionlint" -color \
+            .github/workflows/*.yml \
+            dependency-review/examples/*.yml \
+            workflow-templates/*.yml
+      - name: Validate JSON files
+        run: |
+          set -euo pipefail
+          find dependency-review workflow-templates tests/dependency-review -name '*.json' -print0 |
+            xargs -0 -n1 python3 -m json.tool --no-ensure-ascii > /dev/null
+
+  unit-tests:
+    name: Unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run unit and workflow policy tests
+        run: |
+          python3 --version
+          python3 -I -m py_compile dependency-review/dependency_review.py
+          python3 -I -m unittest discover -s tests/dependency-review -v
+
+  synthetic-scenarios:
+    name: Synthetic scenarios
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Review saved API responses and check the outcomes
+        env:
+          FIXTURES: tests/dependency-review/fixtures
+          TOOL: dependency-review/dependency_review.py
+        run: |
+          set -euo pipefail
+          scenario() {
+            local name="$1" expected="$2"; shift 2
+            local out="$RUNNER_TEMP/$name.out"
+            : > "$out"
+            env "$@" python3 -I "$TOOL" --changes-file "$FIXTURES/$name.json" \
+              --summary-file "$GITHUB_STEP_SUMMARY" --github-output "$out" > /dev/null || true
+            local result
+            result="$(sed -n 's/^result=//p' "$out")"
+            echo "$name ($*): result=$result, expected $expected"
+            test "$result" = "$expected"
+          }
+          scenario clean pass
+          scenario empty pass
+          scenario risky fail
+          scenario risky pass DR_FAIL_ON_SEVERITY=none
+          scenario risky fail DR_FAIL_ON_SEVERITY=none DR_FAIL_ON_UNKNOWN_LICENSE=true
+          scenario clean fail DR_ALLOW_LICENSES=MIT
+          scenario hostile fail
+          scenario clean error DR_FAIL_ON_SEVERITY=severe
+
+  live-review:
+    name: Live review of this repository
+    permissions:
+      contents: read
+    uses: ./.github/workflows/dependency-review.yml
+    with:
+      tooling-ref: ${{ github.sha }}
+      enforce: false
+
+  assert-live:
+    name: Assert live status
+    needs: live-review
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check the reported status
+        env:
+          EVENT: ${{ github.event_name }}
+          STATUS: ${{ needs.live-review.outputs.status }}
+          RESULT: ${{ needs.live-review.outputs.result }}
+        run: |
+          set -euo pipefail
+          echo "event=$EVENT status=$STATUS result=$RESULT"
+          if [ "$EVENT" = pull_request ]; then
+            # The dependency graph may be off for this repository (unavailable) or on (available);
+            # either way the workflow must report an explicit status, never an error.
+            case "$STATUS" in unavailable|available) ;; *) exit 1 ;; esac
+          else
+            test "$STATUS" = not-applicable
+            test "$RESULT" = skip
+          fi
