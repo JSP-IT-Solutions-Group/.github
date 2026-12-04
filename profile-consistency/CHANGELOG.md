@@ -5,6 +5,26 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-04
+
+### Added
+
+- `sync_projects.py` `grouped` format with `--groups FILE` (workflow input
+  `projects-groups`): one table per use-case group from a reviewed JSON file in
+  the profile repository, with each project's purpose (its About text) and a
+  link to its latest release tag. Released projects that no group names are
+  listed under "Other published projects", so nothing is dropped.
+- In the `grouped` format, public licensed repositories without a published
+  release are listed separately under "In development", so released projects
+  and planned work are never mixed. Forks and archived repositories are still
+  never listed, and the block says so.
+- The sync summary reports repositories that the groups file names but that are
+  not listed (not public, unlicensed, excluded or renamed).
+
+### Unchanged
+
+- The `list` and `table` formats, their selection rules and their output.
+
 ## [1.6.0] - 2026-11-30
 
 ### Changed
