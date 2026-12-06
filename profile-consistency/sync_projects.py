@@ -22,8 +22,12 @@ Formats:
   table    | Project | Description | Details |
            Project names do not wrap; Details is "Language<br>release badge".
   grouped  One table per use-case group from a groups file (--groups), in the
-           same layout as `table`. Released projects that no group names
-           are listed under "Other published projects". Public, licensed
+           same layout as `table`. A group lists the repositories it names
+           and, optionally, the repositories with one of its GitHub topics
+           (for example every repository with the topic `jsp-it-software`).
+           A repository named in a group stays in that group; otherwise the
+           first group with a matching topic gets it. Released projects in no
+           group are listed under "Other published projects". Public, licensed
            repositories without a published release are listed separately as
            "In development", so released and planned work are never mixed.
 
@@ -37,6 +41,7 @@ Python 3.11+, standard library only.
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import os
 import re
@@ -82,6 +87,7 @@ class Project:
     language: str
     license: str
     release: str  # tag of the latest published release; "" when there is none
+    topics: tuple[str, ...] = ()  # the repository's GitHub topics, lower case
 
 
 @dataclass
@@ -89,6 +95,7 @@ class Group:
     title: str
     summary: str
     repositories: list[str]
+    topics: list[str] = dataclasses.field(default_factory=list)
 
 
 GROUPS_SCHEMA_VERSION = 1
@@ -184,7 +191,8 @@ def collect_projects(owner: str, api: ApiGet, exclude: set[str],
                                                                          f"https://github.com/{owner}/{repo['name']}"),
             description=" ".join(str(repo.get("description") or "").split()),
             language=str(repo.get("language") or ""), license=licence,
-            release=str(release["tag_name"]) if published else ""))
+            release=str(release["tag_name"]) if published else "",
+            topics=tuple(sorted({t.lower() for t in repo.get("topics") or [] if isinstance(t, str)}))))
     return sorted(projects, key=lambda p: p.name.lower())
 
 
@@ -214,11 +222,13 @@ def load_groups(path: str) -> list[Group]:
     groups: list[Group] = []
     seen_titles: set[str] = set()
     seen_repos: dict[str, str] = {}
+    seen_topics: dict[str, str] = {}
     for index, item in enumerate(raw):
         where = f"groups[{index}]"
-        if not isinstance(item, dict) or set(item) - {"title", "summary", "repositories"}:
-            raise SyncError(f"{where} must be an object with title, summary and repositories")
-        title, summary, repos = item.get("title"), item.get("summary", ""), item.get("repositories")
+        if not isinstance(item, dict) or set(item) - {"title", "summary", "repositories", "topics"}:
+            raise SyncError(f"{where} must be an object with title, summary, repositories and topics")
+        title, summary = item.get("title"), item.get("summary", "")
+        repos, topics = item.get("repositories", []), item.get("topics", [])
         if not isinstance(title, str) or not title.strip() or len(title) > MAX_GROUP_TEXT:
             raise SyncError(f"{where}.title must be a non-empty string")
         if not isinstance(summary, str) or len(summary) > MAX_GROUP_TEXT:
@@ -226,15 +236,46 @@ def load_groups(path: str) -> list[Group]:
         if title.strip().lower() in seen_titles:
             raise SyncError(f"{where}.title {title!r} is used twice")
         seen_titles.add(title.strip().lower())
-        if (not isinstance(repos, list) or not repos
+        if (not isinstance(repos, list)
                 or not all(isinstance(r, str) and re.fullmatch(r"[A-Za-z0-9_.-]{1,100}", r) for r in repos)):
-            raise SyncError(f"{where}.repositories must be a non-empty list of repository names")
+            raise SyncError(f"{where}.repositories must be a list of repository names")
+        if (not isinstance(topics, list)
+                or not all(isinstance(t, str) and re.fullmatch(r"[a-z0-9][a-z0-9-]{0,49}", t) for t in topics)):
+            raise SyncError(f"{where}.topics must be a list of GitHub topics (lower case letters, digits, hyphens)")
+        if not repos and not topics:
+            raise SyncError(f"{where} needs repositories or topics")
         for name in repos:
             if name.lower() in seen_repos:
                 raise SyncError(f"repository {name!r} is in both {seen_repos[name.lower()]!r} and {title!r}")
             seen_repos[name.lower()] = title
-        groups.append(Group(" ".join(title.split()), " ".join(summary.split()), list(repos)))
+        for topic in topics:
+            if topic in seen_topics:
+                raise SyncError(f"topic {topic!r} is in both {seen_topics[topic]!r} and {title!r}")
+            seen_topics[topic] = title
+        groups.append(Group(" ".join(title.split()), " ".join(summary.split()), list(repos), list(topics)))
     return groups
+
+
+def assign_groups(projects: list[Project], groups: list[Group]) -> dict[str, list[Project]]:
+    """Members of each group, by title. A project named in a group's repositories belongs to that group;
+    otherwise it belongs to the first group (in file order) that names one of its topics. A project is in at
+    most one group."""
+    by_repo = {p.repo.lower(): p for p in projects}
+    members: dict[str, list[Project]] = {g.title: [] for g in groups}
+    used: set[str] = set()
+    for group in groups:
+        for name in group.repositories:
+            p = by_repo.get(name.lower())
+            if p and p.repo.lower() not in used:
+                members[group.title].append(p)
+                used.add(p.repo.lower())
+    for group in groups:
+        wanted = set(group.topics)
+        for p in projects:
+            if wanted and p.repo.lower() not in used and wanted & set(p.topics):
+                members[group.title].append(p)
+                used.add(p.repo.lower())
+    return members
 
 
 def _project_table(projects: list[Project], owner: str) -> list[str]:
@@ -255,13 +296,13 @@ def _project_table(projects: list[Project], owner: str) -> list[str]:
 def render_grouped(projects: list[Project], owner: str, groups: list[Group]) -> str:
     released = [p for p in projects if p.release]
     planned = sorted((p for p in projects if not p.release), key=lambda p: p.name.lower())
-    by_repo = {p.repo.lower(): p for p in released}
+    assigned = assign_groups(released, groups)
     lines = [MARK_START, f"<!-- Generated from the public GitHub repositories of {owner} by the weekly profile "
              "sync, grouped by the profile repository's groups file. Edit a description in the repository's "
              "About text and a group in the groups file; edits here are overwritten. -->", ""]
     used: set[str] = set()
     for group in groups:
-        members = [by_repo[r.lower()] for r in group.repositories if r.lower() in by_repo]
+        members = assigned[group.title]
         if not members:
             continue
         used.update(p.repo.lower() for p in members)

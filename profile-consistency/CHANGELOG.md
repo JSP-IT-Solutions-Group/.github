@@ -5,6 +5,23 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-06
+
+### Added
+
+- Groups in the `grouped` format can match repositories by GitHub topic:
+  `"topics": ["jsp-it-software"]` lists every released repository with one of
+  the topics that no group names explicitly, so new repositories join the group
+  as soon as they get the topic. A repository named in a group stays there; with
+  several matching topic groups the first one in the file wins, and a project is
+  listed once. A group needs `repositories`, `topics` or both; each topic may
+  appear in one group only.
+
+### Unchanged
+
+- Groups files without `topics` give exactly the same output as before. The
+  groups file schema version stays 1.
+
 ## [1.7.1] - 2026-12-04
 
 ### Changed
@@ -130,7 +147,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
   discrepancy.
 - Reusable workflow, weekly scheduled check, synthetic fixtures and tests.
 
-[Unreleased]: https://github.com/JSP-IT-Solutions-Group/.github/compare/profile-consistency-v1.7.1...main
+[Unreleased]: https://github.com/JSP-IT-Solutions-Group/.github/compare/profile-consistency-v1.8.0...main
+[1.8.0]: https://github.com/JSP-IT-Solutions-Group/.github/compare/profile-consistency-v1.7.1...profile-consistency-v1.8.0
 [1.5.0]: https://github.com/JSP-IT-Solutions-Group/.github/compare/profile-consistency-v1.4.0...profile-consistency-v1.5.0
 [1.4.0]: https://github.com/JSP-IT-Solutions-Group/.github/compare/profile-consistency-v1.3.0...profile-consistency-v1.4.0
 [1.3.0]: https://github.com/JSP-IT-Solutions-Group/.github/compare/profile-consistency-v1.2.0...profile-consistency-v1.3.0

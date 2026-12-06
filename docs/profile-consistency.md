@@ -230,7 +230,7 @@ GitHub. Projects are sorted by name.
 |---|---|
 | `list` | `- **[Name](url)** — Description.<br>` + `Language · Licence · latest-release badge` |
 | `table` | `\| Project \| Description \| Details \|`: project names do not wrap, and Details holds the language above a latest-release badge |
-| `grouped` | One table per use-case group from `projects-groups`, in the same layout as `table` (Project, Description, and Details with the language above a latest-release badge). Ungrouped released projects go under "Other published projects"; public licensed repositories without a release are listed under "In development". |
+| `grouped` | One table per use-case group from `projects-groups` (groups name repositories, GitHub topics or both), in the same layout as `table` (Project, Description, and Details with the language above a latest-release badge). Ungrouped released projects go under "Other published projects"; public licensed repositories without a release are listed under "In development". |
 
 The markers must be added once by hand around the existing list or table; the
 sync refuses to run without them (exit 2) instead of guessing where the list is.
@@ -245,15 +245,28 @@ sync refuses to run without them (exit 2) instead of guessing where the list is.
 
 **Use-case groups file** (`grouped` format): a reviewed JSON file in the profile
 repository, so the grouping is a deliberate, versioned decision rather than a
-guess. Each repository may appear in one group only, and group titles and
-summaries are escaped like the rest of the block. Groups without a listed member
-are omitted, and repositories named in the file but not listed are reported in
-the sync summary.
+guess. A group names its `repositories`, its GitHub `topics`, or both:
+
+- A repository named in a group belongs to that group. Each repository may be
+  named in one group only.
+- A group with `topics` also gets every listed repository that has one of those
+  topics and is not named in any group, so new repositories join it as soon as
+  they get the topic (for example `jsp-it-software` for the product apps, the
+  same topic the website uses). When several groups match, the first in the
+  file wins. Each topic may appear in one group only; topics are lower case.
+- A project appears in one group at most; released projects in no group go
+  under "Other published projects".
+
+Group titles and summaries are escaped like the rest of the block. Groups
+without a listed member are omitted, and repositories named in the file but not
+listed are reported in the sync summary.
 
 ```json
 {
   "version": 1,
   "groups": [
+    {"title": "💼 Software solutions", "summary": "Ready-to-use apps for small businesses.",
+     "topics": ["jsp-it-software"]},
     {"title": "🔌 Integration", "summary": "Building blocks and checks for system integrations.",
      "repositories": ["integration-contract-tester", "webhook-delivery-kit"]}
   ]

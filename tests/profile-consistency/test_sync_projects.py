@@ -324,6 +324,57 @@ class Grouped(Base):
         code, _, _ = self.run_sync("--groups", str(self.tmp / "missing.json"), fmt="grouped")
         self.assertEqual(code, 2)
 
+    def test_topic_groups(self) -> None:
+        repos = [repo("office-booking", topics=["jsp-it-software", "booking"]),
+                 repo("stock-counter", topics=["JSP-IT-Software"]),
+                 repo("sbom-release-diff", topics=["jsp-it-software", "sbom"]),
+                 repo("webhook-kit", topics=["webhooks"]),
+                 repo("unrelated", topics=None),
+                 repo("unreleased-app", topics=["jsp-it-software"])]
+        releases = {r["name"]: {"tag_name": "v0.1.0"} for r in repos if r["name"] != "unreleased-app"}
+        groups = {"version": 1, "groups": [
+            {"title": "💼 Software solutions", "summary": "Apps.", "topics": ["jsp-it-software"]},
+            {"title": "🚚 Software delivery", "repositories": ["sbom-release-diff"]},
+            {"title": "🔌 Integration", "repositories": ["webhook-kit"], "topics": ["webhooks"]},
+        ]}
+        code, _, text = self.run_sync("--write", "--groups", self.write_groups(groups), fmt="grouped",
+                                      api=fake_api(repos=repos, releases=releases))
+        self.assertEqual(code, 0)
+        block = text[text.index(sp.MARK_START):text.index(sp.MARK_END)]
+
+        def section(title: str) -> str:
+            start = block.index(f"#### {title}")
+            end = block.find("#### ", start + 5)
+            return block[start:end if end >= 0 else len(block)]
+
+        apps = section("💼 Software solutions")
+        # Topics are matched without regard to case; projects are sorted by name.
+        self.assertLess(apps.index("office-booking"), apps.index("stock-counter"))
+        # A repository named in another group stays there, even when it has the topic.
+        self.assertNotIn("sbom-release-diff", apps)
+        self.assertIn("sbom-release-diff", section("🚚 Software delivery"))
+        # A project is listed once, however many groups match it.
+        self.assertEqual(block.count("](https://github.com/example/webhook-kit)"), 1)
+        self.assertIn("unrelated", section("Other published projects"))
+        self.assertNotIn("unreleased-app", apps)
+        self.assertIn("unreleased-app", section("In development"))
+        # The order of the groups file is kept.
+        self.assertLess(block.index("💼 Software solutions"), block.index("🚚 Software delivery"))
+
+    def test_invalid_topic_groups(self) -> None:
+        cases = [
+            {"version": 1, "groups": [{"title": "A"}]},
+            {"version": 1, "groups": [{"title": "A", "repositories": [], "topics": []}]},
+            {"version": 1, "groups": [{"title": "A", "topics": ["Upper-Case"]}]},
+            {"version": 1, "groups": [{"title": "A", "topics": ["has space"]}]},
+            {"version": 1, "groups": [{"title": "A", "topics": "jsp-it-software"}]},
+            {"version": 1, "groups": [{"title": "A", "topics": ["x"]}, {"title": "B", "topics": ["x"]}]},
+        ]
+        for data in cases:
+            with self.subTest(data=str(data)[:60]):
+                code, outputs, text = self.run_sync("--write", "--groups", self.write_groups(data), fmt="grouped")
+                self.assertEqual((code, outputs["error"], text), (2, "true", PROFILE_LIST))
+
     def test_group_text_is_escaped(self) -> None:
         groups = {"version": 1, "groups": [{"title": "<img src=x> [link](javascript:x)",
                                             "summary": "a | b", "repositories": ["sbom-release-diff"]}]}
