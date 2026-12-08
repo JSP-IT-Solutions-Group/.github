@@ -255,7 +255,10 @@ def load_groups(path: str) -> list[Group]:
             if topic in seen_topics:
                 raise SyncError(f"topic {topic!r} is in both {seen_topics[topic]!r} and {title!r}")
             seen_topics[topic] = title
-        groups.append(Group(" ".join(title.split()), " ".join(summary.split()), list(repos), list(topics)))
+        # A blank line in the summary starts a new paragraph; other white space is normalized.
+        paragraphs = (" ".join(part.split()) for part in re.split(r"\n[ \t]*\n", summary))
+        summary = "\n\n".join(part for part in paragraphs if part)
+        groups.append(Group(" ".join(title.split()), summary, list(repos), list(topics)))
     return groups
 
 
@@ -309,12 +312,13 @@ def assign_groups(projects: list[Project], groups: list[Group]) -> dict[str, lis
 def _project_table(projects: list[Project], owner: str) -> list[str]:
     """The `table` layout, also used for each group of the `grouped` format.
 
-    Non-breaking spaces keep each project name on one line, and the language
-    and release badge share the Details column, so the description keeps its width.
+    Non-breaking spaces and hyphens keep each project name on one line, and the
+    language and release badge share the Details column, so the description keeps
+    its width.
     """
     lines = ["| Project | Description | Details |", "|---------|-------------|---------|"]
     for p in projects:
-        name = _md(p.name).replace(" ", "&nbsp;")
+        name = _md(p.name).replace(" ", "&nbsp;").replace("-", "&#8209;")
         badge = f"![Release](https://img.shields.io/github/v/release/{owner}/{p.repo})"
         details = f"{_md(p.language)}<br>{badge}" if p.language else badge
         lines.append(f"| [{name}]({p.url}) | {_md(p.description)} | {details} |")

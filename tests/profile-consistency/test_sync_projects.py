@@ -388,16 +388,23 @@ class Grouped(Base):
         self.assertEqual(code, 0)
         block = text[text.index(sp.MARK_START):text.index(sp.MARK_END)]
         # The name from the file replaces the derived one (case of the key ignored, spaces normalized) ...
-        self.assertIn("[JSP-IT&nbsp;Business&nbsp;Suite](https://github.com/example/jsp-business-suite)", block)
+        # A hyphen in the name does not break the line either.
+        self.assertIn("[JSP&#8209;IT&nbsp;Business&nbsp;Suite](https://github.com/example/jsp-business-suite)", block)
         self.assertNotIn("Jsp", block)
         # ... sorts by the new name, applies to projects in development too, and is escaped.
-        self.assertLess(block.index("Business&nbsp;Checklists"), block.index("JSP-IT&nbsp;Business"))
+        self.assertLess(block.index("Business&nbsp;Checklists"), block.index("JSP&#8209;IT&nbsp;Business"))
         self.assertIn("[Next &lt;App&gt;](https://github.com/example/unreleased-app)", block)
         # A longer introduction fits in a group's summary.
         groups["groups"][0]["summary"] = "word " * 199 + "end."
         code, _, _ = self.run_sync("--groups", self.write_groups(groups), fmt="grouped",
                                    api=fake_api(repos=repos, releases=releases))
         self.assertEqual(code, 0)
+        # A blank line in the summary starts a new paragraph; single line breaks and spaces are normalized.
+        groups["groups"][0]["summary"] = "First  paragraph\nstill first.\n \n\n\nSecond <one>."
+        code, _, text = self.run_sync("--write", "--groups", self.write_groups(groups), fmt="grouped",
+                                      api=fake_api(repos=repos, releases=releases))
+        self.assertEqual(code, 0)
+        self.assertIn("#### 🧩 Suite\n\nFirst paragraph still first.\n\nSecond &lt;one&gt;.\n\n| Project", text)
         # Without names the derived names come back.
         del groups["names"]
         code, _, plain = self.run_sync("--write", "--groups", self.write_groups(groups), fmt="grouped",
