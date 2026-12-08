@@ -316,6 +316,8 @@ class Grouped(Base):
             {"version": 1, "groups": [{"title": "A", "repositories": ["x"]}, {"title": "a", "repositories": ["y"]}]},
             {"version": 1, "groups": [{"title": "A", "repositories": ["x"]}, {"title": "B", "repositories": ["X"]}]},
             {"version": 1, "groups": [{"title": "A", "repositories": ["x"], "url": "https://evil"}]},
+            {"version": 1, "groups": [{"title": "A", "summary": "s" * 1001, "repositories": ["x"]}]},
+            {"version": 1, "groups": [{"title": "A" * 301, "repositories": ["x"]}]},
         ]
         for data in cases:
             with self.subTest(data=str(data)[:60]):
@@ -369,6 +371,51 @@ class Grouped(Base):
             {"version": 1, "groups": [{"title": "A", "topics": ["has space"]}]},
             {"version": 1, "groups": [{"title": "A", "topics": "jsp-it-software"}]},
             {"version": 1, "groups": [{"title": "A", "topics": ["x"]}, {"title": "B", "topics": ["x"]}]},
+        ]
+        for data in cases:
+            with self.subTest(data=str(data)[:60]):
+                code, outputs, text = self.run_sync("--write", "--groups", self.write_groups(data), fmt="grouped")
+                self.assertEqual((code, outputs["error"], text), (2, "true", PROFILE_LIST))
+
+    def test_display_names(self) -> None:
+        repos = [repo("jsp-business-suite"), repo("business-checklists"), repo("unreleased-app")]
+        releases = {"jsp-business-suite": {"tag_name": "v0.2.0"}, "business-checklists": {"tag_name": "v0.4.0"}}
+        groups = {"version": 1,
+                  "names": {"JSP-Business-Suite": "JSP-IT  Business Suite", "unreleased-app": "Next <App>"},
+                  "groups": [{"title": "🧩 Suite", "repositories": ["jsp-business-suite", "business-checklists"]}]}
+        code, _, text = self.run_sync("--write", "--groups", self.write_groups(groups), fmt="grouped",
+                                      api=fake_api(repos=repos, releases=releases))
+        self.assertEqual(code, 0)
+        block = text[text.index(sp.MARK_START):text.index(sp.MARK_END)]
+        # The name from the file replaces the derived one (case of the key ignored, spaces normalized) ...
+        self.assertIn("[JSP-IT&nbsp;Business&nbsp;Suite](https://github.com/example/jsp-business-suite)", block)
+        self.assertNotIn("Jsp", block)
+        # ... sorts by the new name, applies to projects in development too, and is escaped.
+        self.assertLess(block.index("Business&nbsp;Checklists"), block.index("JSP-IT&nbsp;Business"))
+        self.assertIn("[Next &lt;App&gt;](https://github.com/example/unreleased-app)", block)
+        # A longer introduction fits in a group's summary.
+        groups["groups"][0]["summary"] = "word " * 199 + "end."
+        code, _, _ = self.run_sync("--groups", self.write_groups(groups), fmt="grouped",
+                                   api=fake_api(repos=repos, releases=releases))
+        self.assertEqual(code, 0)
+        # Without names the derived names come back.
+        del groups["names"]
+        code, _, plain = self.run_sync("--write", "--groups", self.write_groups(groups), fmt="grouped",
+                                       api=fake_api(repos=repos, releases=releases))
+        self.assertEqual(code, 0)
+        self.assertNotIn("JSP-IT", plain)
+        self.assertIn("[Jsp&nbsp;Business&nbsp;Suite]", plain)
+
+    def test_invalid_display_names(self) -> None:
+        base = [{"title": "A", "repositories": ["x"]}]
+        cases = [
+            {"version": 1, "names": ["x"], "groups": base},
+            {"version": 1, "names": {"../evil": "Evil"}, "groups": base},
+            {"version": 1, "names": {"x": ""}, "groups": base},
+            {"version": 1, "names": {"x": "two\nlines"}, "groups": base},
+            {"version": 1, "names": {"x": 5}, "groups": base},
+            {"version": 1, "names": {"x": "A" * 101}, "groups": base},
+            {"version": 1, "names": {"x": "A", "X": "B"}, "groups": base},
         ]
         for data in cases:
             with self.subTest(data=str(data)[:60]):

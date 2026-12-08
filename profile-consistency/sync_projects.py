@@ -101,6 +101,9 @@ class Group:
 GROUPS_SCHEMA_VERSION = 1
 MAX_GROUPS = 20
 MAX_GROUP_TEXT = 300
+MAX_GROUP_SUMMARY = 1000
+MAX_NAMES = 100
+MAX_NAME = 100
 
 
 # --------------------------------------------------------------------------
@@ -231,8 +234,8 @@ def load_groups(path: str) -> list[Group]:
         repos, topics = item.get("repositories", []), item.get("topics", [])
         if not isinstance(title, str) or not title.strip() or len(title) > MAX_GROUP_TEXT:
             raise SyncError(f"{where}.title must be a non-empty string")
-        if not isinstance(summary, str) or len(summary) > MAX_GROUP_TEXT:
-            raise SyncError(f"{where}.summary must be a string of at most {MAX_GROUP_TEXT} characters")
+        if not isinstance(summary, str) or len(summary) > MAX_GROUP_SUMMARY:
+            raise SyncError(f"{where}.summary must be a string of at most {MAX_GROUP_SUMMARY} characters")
         if title.strip().lower() in seen_titles:
             raise SyncError(f"{where}.title {title!r} is used twice")
         seen_titles.add(title.strip().lower())
@@ -254,6 +257,31 @@ def load_groups(path: str) -> list[Group]:
             seen_topics[topic] = title
         groups.append(Group(" ".join(title.split()), " ".join(summary.split()), list(repos), list(topics)))
     return groups
+
+
+def load_names(path: str) -> dict[str, str]:
+    """The optional "names" of a groups file: display names for repositories whose name cannot be derived from the
+    repository name (for example a brand written with a hyphen), keyed by repository name (case ignored)."""
+    data = json.loads(Path(path).read_text(encoding="utf-8"))  # load_groups has validated the file already
+    raw = data.get("names", {}) if isinstance(data, dict) else {}
+    if not isinstance(raw, dict) or len(raw) > MAX_NAMES:
+        raise SyncError(f"groups file \"names\" must be an object with at most {MAX_NAMES} entries")
+    names: dict[str, str] = {}
+    for repo, name in raw.items():
+        if not re.fullmatch(r"[A-Za-z0-9_.-]{1,100}", repo):
+            raise SyncError(f"names: {repo!r} is not a repository name")
+        if not isinstance(name, str) or not name.strip() or len(name) > MAX_NAME or not name.isprintable():
+            raise SyncError(f"names.{repo} must be a one-line name of 1 to {MAX_NAME} characters")
+        if repo.lower() in names:
+            raise SyncError(f"names: {repo!r} is given twice")
+        names[repo.lower()] = " ".join(name.split())
+    return names
+
+
+def apply_names(projects: list[Project], names: dict[str, str]) -> None:
+    for p in projects:
+        if p.repo.lower() in names:
+            p.name = names[p.repo.lower()]
 
 
 def assign_groups(projects: list[Project], groups: list[Group]) -> dict[str, list[Project]]:
@@ -416,11 +444,13 @@ def main(argv: list[str] | None = None, api: ApiGet | None = None) -> int:
         return 2
     exclude = {e.strip() for e in args.exclude.split(",") if e.strip()}
     groups: list[Group] = []
+    names: dict[str, str] = {}
     try:
         if args.format == "grouped":
             if not args.groups:
                 raise SyncError("--format grouped needs --groups FILE")
             groups = load_groups(args.groups)
+            names = load_names(args.groups)
         elif args.groups:
             raise SyncError("--groups is only used with --format grouped")
     except SyncError as exc:
@@ -438,6 +468,7 @@ def main(argv: list[str] | None = None, api: ApiGet | None = None) -> int:
         _outputs(args.github_output, changed="false", unavailable="false", error="true")
         return 2
 
+    apply_names(projects, names)
     original = profile.read_text(encoding="utf-8")
     try:
         updated, changes = update_profile(original, render(projects, args.owner, args.format, groups),
