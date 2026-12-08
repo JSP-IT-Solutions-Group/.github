@@ -256,6 +256,13 @@ guess. A group names its `repositories`, its GitHub `topics`, or both:
   file wins. Each topic may appear in one group only; topics are lower case.
 - A project appears in one group at most; released projects in no group go
   under "Other published projects".
+- Optional `names` give display names where the name derived from the
+  repository name is not right, for example a brand with a hyphen:
+  `"names": {"jsp-business-suite": "JSP-IT Business Suite"}`. Keys are
+  repository names (case ignored); a name is one line of at most 100
+  characters.
+- A title is at most 300 characters and a summary at most 1000, so a group can
+  introduce a larger whole in a short paragraph.
 
 Group titles and summaries are escaped like the rest of the block. Groups
 without a listed member are omitted, and repositories named in the file but not

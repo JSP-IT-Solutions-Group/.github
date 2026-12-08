@@ -5,6 +5,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-08
+
+### Added
+
+- The groups file of the `grouped` format may give display names:
+  `"names": {"jsp-business-suite": "JSP-IT Business Suite"}`, keyed by
+  repository name (case ignored). A name replaces the one derived from the
+  repository name, also for projects in development, and is escaped like the
+  rest of the block. Without `names` the output is the same as before.
+
+### Changed
+
+- A group's `summary` may be up to 1000 characters (titles stay at 300), so a
+  group can introduce a larger whole, such as a suite of apps, more fully.
+
 ## [1.8.0] - 2026-12-06
 
 ### Added
