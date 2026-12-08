@@ -309,12 +309,13 @@ def assign_groups(projects: list[Project], groups: list[Group]) -> dict[str, lis
 def _project_table(projects: list[Project], owner: str) -> list[str]:
     """The `table` layout, also used for each group of the `grouped` format.
 
-    Non-breaking spaces keep each project name on one line, and the language
-    and release badge share the Details column, so the description keeps its width.
+    Non-breaking spaces and hyphens keep each project name on one line, and the
+    language and release badge share the Details column, so the description keeps
+    its width.
     """
     lines = ["| Project | Description | Details |", "|---------|-------------|---------|"]
     for p in projects:
-        name = _md(p.name).replace(" ", "&nbsp;")
+        name = _md(p.name).replace(" ", "&nbsp;").replace("-", "&#8209;")
         badge = f"![Release](https://img.shields.io/github/v/release/{owner}/{p.repo})"
         details = f"{_md(p.language)}<br>{badge}" if p.language else badge
         lines.append(f"| [{name}]({p.url}) | {_md(p.description)} | {details} |")
