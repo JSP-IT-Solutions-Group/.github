@@ -5,7 +5,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ## [Unreleased]
 
-## [1.9.1] - 2026-12-08
+## [1.10.0] - 2026-12-08
+
+### Added
+
+- A group's `summary` may have paragraphs: a blank line in it starts a new
+  paragraph, so a longer introduction is not one block of text. Other line
+  breaks and spaces are still normalized.
 
 ### Fixed
 
@@ -171,8 +177,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
   discrepancy.
 - Reusable workflow, weekly scheduled check, synthetic fixtures and tests.
 
-[Unreleased]: https://github.com/JSP-IT-Solutions-Group/.github/compare/profile-consistency-v1.9.1...main
-[1.9.1]: https://github.com/JSP-IT-Solutions-Group/.github/compare/profile-consistency-v1.9.0...profile-consistency-v1.9.1
+[Unreleased]: https://github.com/JSP-IT-Solutions-Group/.github/compare/profile-consistency-v1.10.0...main
+[1.10.0]: https://github.com/JSP-IT-Solutions-Group/.github/compare/profile-consistency-v1.9.0...profile-consistency-v1.10.0
 [1.9.0]: https://github.com/JSP-IT-Solutions-Group/.github/compare/profile-consistency-v1.8.0...profile-consistency-v1.9.0
 [1.8.0]: https://github.com/JSP-IT-Solutions-Group/.github/compare/profile-consistency-v1.7.1...profile-consistency-v1.8.0
 [1.5.0]: https://github.com/JSP-IT-Solutions-Group/.github/compare/profile-consistency-v1.4.0...profile-consistency-v1.5.0

@@ -399,6 +399,12 @@ class Grouped(Base):
         code, _, _ = self.run_sync("--groups", self.write_groups(groups), fmt="grouped",
                                    api=fake_api(repos=repos, releases=releases))
         self.assertEqual(code, 0)
+        # A blank line in the summary starts a new paragraph; single line breaks and spaces are normalized.
+        groups["groups"][0]["summary"] = "First  paragraph\nstill first.\n \n\n\nSecond <one>."
+        code, _, text = self.run_sync("--write", "--groups", self.write_groups(groups), fmt="grouped",
+                                      api=fake_api(repos=repos, releases=releases))
+        self.assertEqual(code, 0)
+        self.assertIn("#### 🧩 Suite\n\nFirst paragraph still first.\n\nSecond &lt;one&gt;.\n\n| Project", text)
         # Without names the derived names come back.
         del groups["names"]
         code, _, plain = self.run_sync("--write", "--groups", self.write_groups(groups), fmt="grouped",

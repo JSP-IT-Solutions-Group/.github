@@ -255,7 +255,10 @@ def load_groups(path: str) -> list[Group]:
             if topic in seen_topics:
                 raise SyncError(f"topic {topic!r} is in both {seen_topics[topic]!r} and {title!r}")
             seen_topics[topic] = title
-        groups.append(Group(" ".join(title.split()), " ".join(summary.split()), list(repos), list(topics)))
+        # A blank line in the summary starts a new paragraph; other white space is normalized.
+        paragraphs = (" ".join(part.split()) for part in re.split(r"\n[ \t]*\n", summary))
+        summary = "\n\n".join(part for part in paragraphs if part)
+        groups.append(Group(" ".join(title.split()), summary, list(repos), list(topics)))
     return groups
 
 
