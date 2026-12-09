@@ -1,0 +1,12 @@
+{
+  "target": "new",
+  "title": "Order the year-end inventory list",
+  "detail": "Agreed in the weekly meeting.",
+  "due": "2026-12-15",
+  "assignee": "maija.virtanen@example.com",
+  "source": {
+    "app": "meeting-minutes",
+    "title": "Weekly meeting 7.12.2026",
+    "url": "https://meetings.example.com/meetings/12"
+  }
+}

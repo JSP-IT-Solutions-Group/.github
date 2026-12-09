@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "JSP-IT Business Suite contract 1: feed response",
+  "description": "Response of GET /api/suite/feed (one day). Informative: derived from the suite's integration contract (docs/integration.md in JSP-IT/jsp-business-suite), which is normative where the two differ.",
+  "type": "object",
+  "required": ["contract", "app", "date", "items"],
+  "properties": {
+    "contract": { "const": 1 },
+    "app": { "$ref": "common.schema.json#/$defs/appId" },
+    "date": { "$ref": "common.schema.json#/$defs/date" },
+    "items": {
+      "type": "array",
+      "maxItems": 50,
+      "items": { "$ref": "#/$defs/item" }
+    }
+  },
+  "$defs": {
+    "item": {
+      "description": "One feed or agenda item.",
+      "type": "object",
+      "required": ["id", "kind", "time", "title"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9_.:-]{1,80}$" },
+        "kind": { "enum": ["agenda", "activity"] },
+        "time": { "$ref": "common.schema.json#/$defs/timestamp" },
+        "end": { "$ref": "common.schema.json#/$defs/timestamp" },
+        "allDay": { "type": "boolean" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "detail": { "type": "string", "maxLength": 200 },
+        "tone": { "enum": ["neutral", "good", "warning", "danger"] },
+        "url": { "$ref": "common.schema.json#/$defs/httpUrl" }
+      }
+    }
+  }
+}

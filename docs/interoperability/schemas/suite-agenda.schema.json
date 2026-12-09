@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "JSP-IT Business Suite contract 1: agenda response",
+  "description": "Response of GET /api/suite/agenda (a range of days, agenda items only). Informative: derived from the suite's integration contract (docs/integration.md in JSP-IT/jsp-business-suite), which is normative where the two differ.",
+  "type": "object",
+  "required": ["contract", "app", "from", "to", "items"],
+  "properties": {
+    "contract": { "const": 1 },
+    "app": { "$ref": "common.schema.json#/$defs/appId" },
+    "from": { "$ref": "common.schema.json#/$defs/date" },
+    "to": { "$ref": "common.schema.json#/$defs/date" },
+    "items": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "allOf": [
+          { "$ref": "suite-feed.schema.json#/$defs/item" },
+          { "properties": { "kind": { "const": "agenda" } } }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,135 @@
+# Checks the JSP-IT application interoperability standard in docs/interoperability:
+# example JSON documents against their JSON Schemas (2020-12), the OpenAPI example,
+# the webhook signature test vectors and the documentation links.
+# Read-only: it publishes nothing and changes nothing.
+#
+# Documentation: docs/interoperability/README.md
+
+name: Interoperability standard checks
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/interoperability-docs.yml"
+      - "docs/interoperability/**"
+      - "tests/interoperability/**"
+      - "README.md"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/interoperability-docs.yml"
+      - "docs/interoperability/**"
+      - "tests/interoperability/**"
+      - "README.md"
+  schedule:
+    - cron: "41 5 * * 2" # Tuesdays 05:41 UTC: external links can break without a change here
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: interoperability-docs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint workflow
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install actionlint (checksum verified)
+        env:
+          ACTIONLINT_VERSION: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/actionlint.tar.gz"
+          curl -fsSL --retry 3 -o "$archive" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "${ACTIONLINT_SHA256}  ${archive}" | sha256sum --check --strict -
+          tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
+      - name: Run actionlint (includes shellcheck on run scripts)
+        run: |
+          "$RUNNER_TEMP/actionlint" -color .github/workflows/interoperability-docs.yml
+
+  schemas:
+    name: Schemas, examples and test vectors
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned packages (hashes verified)
+        run: |
+          set -euo pipefail
+          python3 --version
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet --require-hashes --only-binary :all: \
+            -r tests/interoperability/requirements.txt
+      - name: Validate every example against its JSON Schema and run the compatibility tests
+        run: |
+          "$RUNNER_TEMP/venv/bin/python" -I -m unittest discover -s tests/interoperability -v
+
+  openapi:
+    name: Lint the OpenAPI example
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install vacuum (checksum verified)
+        env:
+          VACUUM_VERSION: 0.43.0
+          VACUUM_SHA256: dda7f381ad4429b0a788b888e646989554246c0116e93b7cf577b1ed1e8864c5
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/vacuum.tar.gz"
+          curl -fsSL --retry 3 -o "$archive" \
+            "https://github.com/daveshanley/vacuum/releases/download/v${VACUUM_VERSION}/vacuum_${VACUUM_VERSION}_linux_x86_64.tar.gz"
+          echo "${VACUUM_SHA256}  ${archive}" | sha256sum --check --strict -
+          tar -xzf "$archive" -C "$RUNNER_TEMP" vacuum
+      - name: Lint with the recommended OpenAPI rules (warnings fail too)
+        run: |
+          "$RUNNER_TEMP/vacuum" lint --details --no-banner --no-update-check --fail-severity warn \
+            --ruleset tests/interoperability/vacuum-ruleset.yaml \
+            docs/interoperability/openapi/example.yaml
+
+  links:
+    name: Documentation links
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install lychee (checksum verified)
+        env:
+          LYCHEE_VERSION: 0.24.2
+          LYCHEE_SHA256: 1f4e0ef7f6554a6ed33dd7ac144fb2e1bbed98598e7af973042fc5cd43951c9a
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/lychee.tar.gz"
+          curl -fsSL --retry 3 -o "$archive" \
+            "https://github.com/lycheeverse/lychee/releases/download/lychee-v${LYCHEE_VERSION}/lychee-x86_64-unknown-linux-gnu.tar.gz"
+          echo "${LYCHEE_SHA256}  ${archive}" | sha256sum --check --strict -
+          tar -xzf "$archive" -C "$RUNNER_TEMP" --strip-components=1 lychee-x86_64-unknown-linux-gnu/lychee
+      - name: Relative links and anchors (always enforced)
+        run: |
+          "$RUNNER_TEMP/lychee" --config tests/interoperability/lychee.toml --offline --include-fragments \
+            --no-progress README.md 'docs/interoperability/**/*.md'
+      - name: External links (rate-limited hosts are skipped, not failed)
+        env:
+          # Read-only job token: raises GitHub's rate limit for github.com links.
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          "$RUNNER_TEMP/lychee" --config tests/interoperability/lychee.toml --scheme https --scheme http \
+            --no-progress README.md 'docs/interoperability/**/*.md'

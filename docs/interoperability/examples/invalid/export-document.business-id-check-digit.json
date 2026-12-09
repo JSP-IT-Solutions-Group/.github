@@ -1,0 +1,11 @@
+{
+  "format": "example-app-export",
+  "formatVersion": 1,
+  "exportedAt": "2026-12-09T10:15:00Z",
+  "organization": {
+    "name": "Esimerkki Oy",
+    "identifiers": [
+      { "scheme": "fi-business-id", "value": "1234567-8" }
+    ]
+  }
+}

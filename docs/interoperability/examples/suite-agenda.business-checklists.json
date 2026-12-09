@@ -1,0 +1,18 @@
+{
+  "contract": 1,
+  "app": "business-checklists",
+  "from": "2026-12-01",
+  "to": "2027-02-28",
+  "items": [
+    {
+      "id": "schedule:7:2026-12-08",
+      "kind": "agenda",
+      "time": "2026-12-08T00:00:00+02:00",
+      "allDay": true,
+      "title": "Checklist due: Monthly safety walk",
+      "detail": "Your checklist, recurring, 12 items",
+      "tone": "neutral",
+      "url": "https://checklists.example.com/templates/3"
+    }
+  ]
+}

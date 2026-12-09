@@ -1,0 +1,29 @@
+{
+  "format": "example-app-export",
+  "formatVersion": 1,
+  "app": "example-app",
+  "appVersion": "1.4.0",
+  "exportedAt": "2026-12-09T10:15:00Z",
+  "organization": {
+    "name": "Esimerkki Oy",
+    "identifiers": [
+      { "scheme": "fi-business-id", "value": "1234567-1" }
+    ]
+  },
+  "users": [
+    { "ref": "u-17", "email": "maija@example.com", "name": "Maija Virtanen", "active": true, "prefs": { "locale": "fi" } }
+  ],
+  "data": {
+    "records": [
+      {
+        "id": "rec-1024",
+        "name": "Fire safety inspection",
+        "status": "open",
+        "dueDate": "2027-01-15",
+        "owner": "u-17",
+        "updatedAt": "2026-12-09T08:30:00Z"
+      }
+    ]
+  },
+  "counts": { "records": 1 }
+}

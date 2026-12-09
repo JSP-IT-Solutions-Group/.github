@@ -1,0 +1,3 @@
+# Direct dependencies of test_interoperability.py; requirements.txt pins them with hashes.
+jsonschema==4.26.0
+PyYAML==6.0.4

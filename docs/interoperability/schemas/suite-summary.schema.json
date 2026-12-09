@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "JSP-IT Business Suite contract 1: summary response",
+  "description": "Response of GET /api/suite/summary. Informative: derived from the suite's integration contract (docs/integration.md in JSP-IT/jsp-business-suite), which is normative where the two differ.",
+  "type": "object",
+  "required": ["contract", "app", "items"],
+  "properties": {
+    "contract": { "const": 1 },
+    "app": { "$ref": "common.schema.json#/$defs/appId" },
+    "items": {
+      "type": "array",
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "required": ["id", "label", "value", "tone", "url"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9_]{1,80}$" },
+          "label": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "value": { "type": "integer" },
+          "tone": { "enum": ["neutral", "good", "warning", "danger"] },
+          "url": { "$ref": "common.schema.json#/$defs/httpUrl" }
+        }
+      }
+    }
+  }
+}

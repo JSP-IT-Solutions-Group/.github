@@ -1,0 +1,5 @@
+{
+  "target": "new",
+  "title": "",
+  "source": { "app": "meeting-minutes", "title": "Weekly meeting", "url": "https://meetings.example.com/meetings/12" }
+}
