@@ -61,6 +61,16 @@ This organization serves as a shared environment for software engineering and co
 
 Our work may include original software, integrations, internal development tools, and improvements to existing open-source projects.
 
+## 🔧 Engineering Collaboration
+
+**This organization and the company account:** JSP-IT Solutions Group is the development and collaboration organization. It holds shared engineering guidance, reusable workflows and this profile in its [`.github` repository](https://github.com/JSP-IT-Solutions-Group/.github). [JSP-IT](https://github.com/JSP-IT) is the company account of JSP-IT Solutions Oy: it publishes the company's own products and open-source projects, which the [JSP-IT company profile](https://github.com/JSP-IT/JSP-IT) presents.
+
+- **Maintainability:** Shared tooling is reused, not copied. The opt-in [release readiness](https://github.com/JSP-IT-Solutions-Group/.github/blob/main/docs/release-readiness.md) and [dependency review](https://github.com/JSP-IT-Solutions-Group/.github/blob/main/docs/dependency-review.md) workflows are read-only, versioned and pinned, and each repository decides whether to use them.
+- **Testing:** Changes come with tests that run in CI before review. The shared workflows have self-tests with passing and deliberately failing cases.
+- **Accessibility:** We aim for user interfaces that work with a keyboard, label every control, never show meaning by color alone, and are available in Finnish and English.
+- **Interoperability:** Applications stay independently deployable and work together only through documented, versioned interfaces and open standards such as OpenID Connect, never through each other's databases. The [JSP-IT Business Suite integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md) is a tested example.
+- **Responsible open-source contributions:** We offer upstream only changes we have tested and are prepared to maintain, follow each project's rules as described in the Engineering Principles above, respect licenses and attribution, and report security issues privately.
+
 ## 🏢 About JSP-IT Solutions
 
 JSP-IT Solutions is a Finland-based software and IT solutions company serving organizations and businesses through software development, system integration, consulting, and technical expertise.
