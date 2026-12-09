@@ -1,0 +1,15 @@
+{
+  "contract": 1,
+  "app": "business-checklists",
+  "from": "2026-12-01",
+  "to": "2026-12-31",
+  "items": [
+    {
+      "id": "checklist:981:completed",
+      "kind": "activity",
+      "time": "2026-12-07T09:12:00+02:00",
+      "title": "Checklist completed: Opening routine",
+      "url": "https://checklists.example.com/checklists/981"
+    }
+  ]
+}

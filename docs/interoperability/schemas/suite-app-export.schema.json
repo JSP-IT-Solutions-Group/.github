@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "JSP-IT Business Suite contract 1: app export document",
+  "description": "Response of GET /api/suite/export and the document inside POST /api/suite/import: one app's whole export, format <app id>-suite-export. A profile of the common export document. Informative: derived from the apps' current releases and the suite's integration contract, which is normative where the two differ.",
+  "allOf": [{ "$ref": "export-document.schema.json" }],
+  "type": "object",
+  "required": ["contract", "app", "format", "formatVersion", "appVersion", "exportedAt", "users", "data", "counts"],
+  "properties": {
+    "contract": { "const": 1 },
+    "format": { "type": "string", "pattern": "-suite-export$" },
+    "users": {
+      "description": "Every local user that data refers to, and every other local user who is not example data. Never passwords or single sign-on subjects.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["ref", "email", "name", "active", "prefs"],
+        "properties": {
+          "ref": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "email": {
+            "allOf": [
+              { "$ref": "common.schema.json#/$defs/email" },
+              { "not": { "pattern": "[A-Z]" } }
+            ]
+          },
+          "name": { "type": "string", "maxLength": 200 },
+          "active": { "type": "boolean" },
+          "prefs": { "type": "object" }
+        },
+        "not": {
+          "anyOf": [
+            { "required": ["password"] },
+            { "required": ["passwordHash"] },
+            { "required": ["oidcSubject"] },
+            { "required": ["sub"] }
+          ]
+        }
+      }
+    },
+    "data": {
+      "description": "The app's own content and shared settings, in a shape the app documents.",
+      "type": "object"
+    },
+    "counts": {
+      "description": "Number of exported records of each main kind.",
+      "type": "object",
+      "additionalProperties": { "type": "integer", "minimum": 0 }
+    }
+  }
+}

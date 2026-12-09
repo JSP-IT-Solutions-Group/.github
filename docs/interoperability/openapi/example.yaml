@@ -1,0 +1,507 @@
+# Example API contract of the JSP-IT application interoperability standard.
+#
+# "example-app" is a fictional app. This file shows the conventions of the
+# standard (versioned paths, errors, identifiers, idempotency, export and
+# webhooks); it does not describe the API of any existing JSP-IT app.
+# Linted in CI, and every example in it is validated against its schema.
+openapi: 3.1.1
+info:
+  title: Example app API (illustrative)
+  version: 1.0.0
+  summary: Illustrative contract for the JSP-IT application interoperability standard.
+  description: |
+    A fictional app that keeps **records** with a due date. It shows how a JSP-IT app
+    publishes a versioned REST API under `/api/v1`, answers errors, accepts
+    `Idempotency-Key`, exports its data as a versioned JSON document and sends
+    CloudEvents through Standard Webhooks.
+
+    Conventions:
+
+    - JSON in UTF-8, field names in camelCase. Clients ignore fields they do not know.
+    - Dates are `YYYY-MM-DD`; timestamps are RFC 3339 in UTC.
+    - Ids are opaque strings (`^[A-Za-z0-9_.:-]{1,80}$`); never parse them.
+    - Labels and messages follow `Accept-Language` (`fi` or `en`); codes and ids are never translated.
+    - Every response that contains a person's data carries `Cache-Control: no-store`.
+  contact:
+    name: JSP-IT Solutions Group
+    url: https://github.com/JSP-IT-Solutions-Group/.github/tree/main/docs/interoperability
+servers:
+  - url: https://example-app.example.com
+    description: An installation of the app (each installation has its own address).
+security:
+  - bearerAuth: []
+tags:
+  - name: Records
+    description: The app's main resource.
+  - name: Data portability
+    description: Export of the organization's data.
+paths:
+  /api/v1/records:
+    get:
+      tags: [Records]
+      operationId: listRecords
+      summary: List records
+      description: Records the caller may see, ordered by id. Use `nextCursor` to fetch the next page.
+      parameters:
+        - $ref: "#/components/parameters/AcceptLanguage"
+        - name: limit
+          in: query
+          description: Page size, 1 to 100.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: cursor
+          in: query
+          description: The `nextCursor` of the previous page. Opaque.
+          schema:
+            type: string
+            maxLength: 200
+        - name: updatedSince
+          in: query
+          description: Only records changed at or after this time.
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: One page of records.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControlNoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordPage"
+              examples:
+                firstPage:
+                  summary: A page with one record and more to come
+                  value:
+                    items:
+                      - id: rec-1024
+                        name: Fire safety inspection
+                        status: open
+                        dueDate: "2027-01-15"
+                        owner: u-17
+                        updatedAt: "2026-12-09T08:30:00Z"
+                        url: https://example-app.example.com/records/rec-1024
+                    nextCursor: eyJhZnRlciI6InJlYy0xMDI0In0
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: [Records]
+      operationId: createRecord
+      summary: Create a record
+      description: |
+        Creates a record. Send an `Idempotency-Key` when the request may be retried: the same key
+        from the same caller returns the record created earlier, with status 200 instead of 201.
+      parameters:
+        - $ref: "#/components/parameters/AcceptLanguage"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        description: The new record.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordInput"
+            examples:
+              inspection:
+                summary: A record with a due date
+                value:
+                  name: Fire safety inspection
+                  dueDate: "2027-01-15"
+      responses:
+        "201":
+          description: Created.
+          headers:
+            Location:
+              description: Address of the new record in this API.
+              schema:
+                type: string
+                format: uri
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Record"
+              examples:
+                created:
+                  $ref: "#/components/examples/Record"
+        "200":
+          description: The record created earlier with the same `Idempotency-Key`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Record"
+              examples:
+                replayed:
+                  $ref: "#/components/examples/Record"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: A request with the same `Idempotency-Key` is still being processed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                inUse:
+                  value:
+                    error: idempotency_key_in_use
+                    message: The same request is still being processed. Try again shortly.
+        "422":
+          description: The `Idempotency-Key` was already used with a different request body.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                reused:
+                  value:
+                    error: idempotency_key_reused
+                    message: This key was already used for a different request.
+  /api/v1/records/{recordId}:
+    parameters:
+      - name: recordId
+        in: path
+        required: true
+        description: Id of the record.
+        schema:
+          type: string
+          pattern: "^[A-Za-z0-9_.:-]{1,80}$"
+    get:
+      tags: [Records]
+      operationId: getRecord
+      summary: Get a record
+      description: One record. A record the caller may not see answers 404, as if it did not exist.
+      parameters:
+        - $ref: "#/components/parameters/AcceptLanguage"
+      responses:
+        "200":
+          description: The record.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControlNoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Record"
+              examples:
+                record:
+                  $ref: "#/components/examples/Record"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [Records]
+      operationId: deleteRecord
+      summary: Delete a record
+      description: Deletes the record. Deleting is idempotent; a record that is already gone answers 404.
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/export:
+    get:
+      tags: [Data portability]
+      operationId: exportData
+      summary: Export all data
+      description: |
+        The organization's whole data as one versioned JSON document (`format` `example-app-export`,
+        `formatVersion` 1). Administrators only. Never contains passwords, sessions, single sign-on
+        subjects, API keys or webhook secrets. The same data gives the same document apart from `exportedAt`.
+      responses:
+        "200":
+          description: The export document.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControlNoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExportDocument"
+              examples:
+                export:
+                  summary: An export with one record
+                  value:
+                    format: example-app-export
+                    formatVersion: 1
+                    app: example-app
+                    appVersion: 1.4.0
+                    exportedAt: "2026-12-09T10:15:00Z"
+                    organization:
+                      name: Esimerkki Oy
+                      identifiers:
+                        - scheme: fi-business-id
+                          value: 1234567-1
+                    users:
+                      - ref: u-17
+                        email: maija@example.com
+                        name: Maija Virtanen
+                        active: true
+                        prefs:
+                          locale: fi
+                    data:
+                      records:
+                        - id: rec-1024
+                          name: Fire safety inspection
+                          status: open
+                          dueDate: "2027-01-15"
+                          owner: u-17
+                          updatedAt: "2026-12-09T08:30:00Z"
+                    counts:
+                      records: 1
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+webhooks:
+  recordCreated:
+    post:
+      tags: [Records]
+      operationId: recordCreatedWebhook
+      summary: A record was created
+      description: |
+        Sent to each enabled webhook endpoint that subscribes to `fi.jsp-it.example-app.record.created.v1`.
+        Delivery follows Standard Webhooks: verify `webhook-signature` over `webhook-id.webhook-timestamp.body`
+        with the endpoint's secret, reject old timestamps, and deduplicate on `webhook-id`. Answer 2xx within
+        10 seconds; 5xx and timeouts are retried with exponential backoff for about 24 hours.
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/WebhookId"
+        - $ref: "#/components/parameters/WebhookTimestamp"
+        - $ref: "#/components/parameters/WebhookSignature"
+      requestBody:
+        description: The event, in CloudEvents JSON structured mode.
+        required: true
+        content:
+          application/cloudevents+json:
+            schema:
+              $ref: "#/components/schemas/Event"
+            examples:
+              created:
+                summary: CloudEvent for a new record
+                value:
+                  specversion: "1.0"
+                  id: 0f8e5c2a-3b4d-4e6f-8a1b-2c3d4e5f6a7b
+                  source: urn:jsp-it:example-app:5b1f0c0e-8d7a-4f61-9a43-2f0d6c1e9b77
+                  type: fi.jsp-it.example-app.record.created.v1
+                  time: "2026-12-09T08:30:00Z"
+                  subject: rec-1024
+                  datacontenttype: application/json
+                  data:
+                    id: rec-1024
+                    name: Fire safety inspection
+                    status: open
+                    dueDate: "2027-01-15"
+                    owner: u-17
+                    updatedAt: "2026-12-09T08:30:00Z"
+                    url: https://example-app.example.com/records/rec-1024
+      responses:
+        "200":
+          description: Received. Any 2xx status means delivered.
+        "500":
+          description: The receiver failed; the delivery is retried later with the same `webhook-id`.
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        An OAuth 2.0 access token from the installation's OpenID Connect provider, whose audience
+        includes the app's client id. Optional for the app: without single sign-on the API can use
+        the app's own credentials instead.
+  parameters:
+    AcceptLanguage:
+      name: Accept-Language
+      in: header
+      description: Language of labels and messages. Default is the installation's default language.
+      schema:
+        type: string
+        examples:
+          - fi
+          - en
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      description: |
+        Makes a retried request safe. Kept for at least 24 hours per caller. Reusing a key with a
+        different body answers 422.
+      schema:
+        type: string
+        pattern: "^[A-Za-z0-9_.:-]{1,80}$"
+      example: example-client:create-record:7f3a
+    WebhookId:
+      name: webhook-id
+      in: header
+      required: true
+      description: Message id; the same on every retry of the message.
+      schema:
+        type: string
+        maxLength: 80
+      example: 0f8e5c2a-3b4d-4e6f-8a1b-2c3d4e5f6a7b
+    WebhookTimestamp:
+      name: webhook-timestamp
+      in: header
+      required: true
+      description: Time of this attempt, in seconds since the Unix epoch.
+      schema:
+        type: string
+        pattern: "^[0-9]{1,12}$"
+      example: "1796805005"
+    WebhookSignature:
+      name: webhook-signature
+      in: header
+      required: true
+      description: |
+        Space-separated signatures `v1,<base64 HMAC-SHA256>`; more than one while a secret is being rotated.
+      schema:
+        type: string
+        maxLength: 1000
+      example: v1,PkOA3ZoLZIX4SHmIGcIOJMYKAfR5pntBDqOXA3a0ICA=
+  headers:
+    CacheControlNoStore:
+      description: Responses with a person's data are not cached.
+      schema:
+        type: string
+        const: no-store
+  responses:
+    BadRequest:
+      description: Invalid input.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            validation:
+              value:
+                error: validation
+                message: Check the highlighted fields.
+                issues:
+                  - path: /dueDate
+                    message: Enter a date in the form YYYY-MM-DD.
+    Unauthorized:
+      description: Missing or invalid access token.
+      headers:
+        WWW-Authenticate:
+          description: Bearer challenge.
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            unauthenticated:
+              value:
+                error: unauthenticated
+    Forbidden:
+      description: The caller has no role that allows this.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            forbidden:
+              value:
+                error: forbidden
+                message: You do not have access to this app. Ask your administrator.
+    NotFound:
+      description: No such resource, or the caller may not see it.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            notFound:
+              value:
+                error: not_found
+  examples:
+    Record:
+      summary: A record
+      description: An open record with a due date.
+      value:
+        id: rec-1024
+        name: Fire safety inspection
+        status: open
+        dueDate: "2027-01-15"
+        owner: u-17
+        updatedAt: "2026-12-09T08:30:00Z"
+        url: https://example-app.example.com/records/rec-1024
+  schemas:
+    Record:
+      description: A record as the API returns it.
+      type: object
+      required: [id, name, status, updatedAt, url]
+      properties:
+        id:
+          $ref: "../schemas/common.schema.json#/$defs/resourceId"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        status:
+          type: string
+          enum: [open, done]
+        dueDate:
+          oneOf:
+            - $ref: "../schemas/common.schema.json#/$defs/date"
+            - type: "null"
+        owner:
+          description: The `ref` of the responsible person, or null.
+          type: [string, "null"]
+          maxLength: 80
+        updatedAt:
+          $ref: "../schemas/common.schema.json#/$defs/utcTimestamp"
+        url:
+          description: The record's page in the app, for people.
+          $ref: "../schemas/common.schema.json#/$defs/httpUrl"
+    RecordInput:
+      description: The fields a client sends to create a record.
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        dueDate:
+          oneOf:
+            - $ref: "../schemas/common.schema.json#/$defs/date"
+            - type: "null"
+    RecordPage:
+      description: One page of a list; nextCursor is null on the last page.
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/Record"
+        nextCursor:
+          description: Cursor of the next page, or null on the last page.
+          type: [string, "null"]
+          maxLength: 200
+    Error:
+      $ref: "../schemas/error.schema.json"
+    Event:
+      $ref: "../schemas/event.schema.json"
+    ExportDocument:
+      $ref: "../schemas/export-document.schema.json"

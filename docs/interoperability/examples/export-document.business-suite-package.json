@@ -1,0 +1,34 @@
+{
+  "format": "jsp-it-business-suite-export",
+  "formatVersion": 1,
+  "exportId": "3f0c6b9e-6c1e-4d47-9a8e-2d5a8f0e7b21",
+  "exportedAt": "2026-12-08T10:15:00Z",
+  "suiteVersion": "0.5.0",
+  "source": {
+    "portalUrl": "https://apps.example.com",
+    "apps": { "contract-reminder": "https://contracts.apps.example.com" }
+  },
+  "keycloak": {
+    "realm": "jsp-suite",
+    "users": [
+      {
+        "username": "maija@example.com",
+        "email": "maija@example.com",
+        "firstName": "Maija",
+        "lastName": "Virtanen",
+        "enabled": true,
+        "emailVerified": true,
+        "attributes": { "locale": ["fi"] },
+        "groups": ["/Staff"],
+        "realmRoles": [],
+        "clientRoles": { "contract-reminder": ["editor"] }
+      }
+    ]
+  },
+  "portal": {
+    "layouts": [{ "email": "maija@example.com", "layout": { "hidden": ["quotes"] } }],
+    "defaultLayout": { "feedOff": ["booking"] }
+  },
+  "apps": {},
+  "counts": { "contract-reminder": { "contracts": 18, "partners": 9 } }
+}

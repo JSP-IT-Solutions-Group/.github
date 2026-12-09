@@ -1,0 +1,13 @@
+{
+  "contract": 1,
+  "app": "contract-reminder",
+  "items": [
+    {
+      "id": "notice_due",
+      "label": "Notice periods ending within 30 days",
+      "value": 3,
+      "tone": "warning",
+      "url": "https://contracts.example.com/contracts?filter=notice"
+    }
+  ]
+}

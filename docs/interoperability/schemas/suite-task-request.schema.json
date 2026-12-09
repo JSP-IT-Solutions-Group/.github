@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "JSP-IT Business Suite contract 1: task request",
+  "description": "Body of POST /api/suite/tasks. Unknown fields are ignored by the receiving app. Informative: derived from the suite's integration contract (docs/integration.md in JSP-IT/jsp-business-suite), which is normative where the two differ.",
+  "type": "object",
+  "required": ["target", "title"],
+  "properties": {
+    "target": { "type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,80}$" },
+    "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+    "detail": { "type": ["string", "null"], "maxLength": 2000 },
+    "due": {
+      "oneOf": [
+        { "$ref": "common.schema.json#/$defs/date" },
+        { "type": "null" }
+      ]
+    },
+    "assignee": {
+      "oneOf": [
+        { "$ref": "common.schema.json#/$defs/email" },
+        { "type": "null" }
+      ]
+    },
+    "source": {
+      "type": "object",
+      "required": ["app", "title", "url"],
+      "properties": {
+        "app": { "type": "string", "pattern": "^[a-z0-9-]{1,40}$" },
+        "title": { "type": "string", "maxLength": 200 },
+        "url": { "type": "string", "format": "uri", "pattern": "^https?://", "maxLength": 500 }
+      }
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "contract": 1,
+  "app": "meeting-minutes",
+  "date": "2026-12-07",
+  "items": [
+    {
+      "id": "meeting:12",
+      "kind": "agenda",
+      "time": "2026-12-07T10:00:00+02:00",
+      "end": "2026-12-07T11:00:00+02:00",
+      "allDay": false,
+      "title": "Weekly team meeting",
+      "detail": "Meeting room 2",
+      "tone": "neutral",
+      "url": "https://meetings.example.com/meetings/12"
+    }
+  ]
+}

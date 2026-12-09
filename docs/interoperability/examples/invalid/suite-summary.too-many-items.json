@@ -1,0 +1,11 @@
+{
+  "contract": 1,
+  "app": "contract-reminder",
+  "items": [
+    { "id": "a", "label": "A", "value": 1, "tone": "neutral", "url": "https://contracts.example.com/a" },
+    { "id": "b", "label": "B", "value": 1, "tone": "neutral", "url": "https://contracts.example.com/b" },
+    { "id": "c", "label": "C", "value": 1, "tone": "neutral", "url": "https://contracts.example.com/c" },
+    { "id": "d", "label": "D", "value": 1, "tone": "neutral", "url": "https://contracts.example.com/d" },
+    { "id": "e", "label": "E", "value": 1, "tone": "neutral", "url": "https://contracts.example.com/e" }
+  ]
+}

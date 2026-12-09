@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "JSP-IT export document",
+  "description": "The common envelope of a versioned JSON export or backup document. Each format adds its own fields; readers ignore fields they do not know and refuse a formatVersion newer than they understand.",
+  "type": "object",
+  "required": ["format", "formatVersion", "exportedAt"],
+  "properties": {
+    "format": {
+      "description": "Format name, starting with the app id: <app id>-<kind>, for example contract-reminder-suite-export.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+      "maxLength": 80
+    },
+    "formatVersion": {
+      "description": "Major version of the format. Starts at 1 and grows only with an incompatible change.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "exportedAt": {
+      "description": "When the document was written, RFC 3339 in UTC. The only value that may differ between two exports of the same data.",
+      "$ref": "common.schema.json#/$defs/utcTimestamp"
+    },
+    "app": {
+      "description": "Id of the app that wrote the document.",
+      "$ref": "common.schema.json#/$defs/appId"
+    },
+    "appVersion": {
+      "description": "Version of the app that wrote the document.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 50
+    },
+    "exportId": {
+      "description": "Random UUID of this export, when the format records one.",
+      "$ref": "common.schema.json#/$defs/uuid"
+    },
+    "organization": {
+      "description": "The organization whose data this is, when the format records it.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The organization (tenant) id in the exporting app.",
+          "$ref": "common.schema.json#/$defs/resourceId"
+        },
+        "name": { "type": "string", "maxLength": 200 },
+        "identifiers": {
+          "type": "array",
+          "maxItems": 10,
+          "items": { "$ref": "common.schema.json#/$defs/organizationIdentifier" }
+        }
+      }
+    }
+  }
+}
