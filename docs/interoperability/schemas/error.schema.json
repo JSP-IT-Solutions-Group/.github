@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "JSP-IT API error response",
-  "description": "Body of every 4xx and 5xx JSON response, as the existing JSP-IT apps already answer: a machine-readable code, an optional human-readable message and optional details. Clients ignore fields they do not know.",
+  "description": "Body of 4xx and 5xx JSON responses: a machine-readable code, a human-readable message (required on /api/v1, optional in older suite endpoints) and optional details. The same members may be extension members of an RFC 9457 application/problem+json document, whose own members (type, title, status, detail, instance) are allowed. Clients ignore fields they do not know.",
   "type": "object",
   "required": ["error"],
   "properties": {
     "error": {
-      "description": "Stable error code in snake_case, such as validation, not_found, not_empty or idempotency_key_reused. Never translated.",
+      "description": "Stable error code in snake_case from the standard's list (such as validation, not_found, version_mismatch or idempotency_key_reused) or the app's documented own codes (such as not_empty). Never translated.",
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]{0,63}$"
     },
