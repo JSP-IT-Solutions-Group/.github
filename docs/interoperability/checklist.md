@@ -1,6 +1,6 @@
 # Compatibility checklist for JSP-IT application repositories
 
-**Status: Proposed**, with the [JSP-IT application interoperability standard](README.md) 0.1.0.
+**Status: Adopted**, with the [JSP-IT application interoperability standard](README.md) 1.0.0.
 
 Copy this list into a new JSP-IT application repository (for example into an
 issue or the pull request that adds the *Interoperability* section of the
@@ -37,16 +37,17 @@ of the standard that explains it.
 - [ ] Under `/api/v1/`, described in an OpenAPI 3.1 document that is linted in CI, and served at `/api/v1/openapi.json` ([2](README.md#openapi)).
 - [ ] The OpenAPI examples validate against their schemas, and responses of the running app validate against the document ([11](README.md#11-compatibility-tests)).
 - [ ] JSON in camelCase; RFC 3339 timestamps in UTC; decimal strings for money; cursor pagination ([2](README.md#requests-and-responses)).
-- [ ] Errors are `{"error", "message"}` with stable snake_case codes and the status codes of the standard ([2](README.md#requests-and-responses)).
+- [ ] Errors carry `error` (a code from the standard's list or a documented own code) and a translated `message`, as `application/json` or as members of `application/problem+json`, with the status codes of the standard ([2](README.md#requests-and-responses)).
+- [ ] Resources changed concurrently carry `version`, send `ETag`, accept `If-Match` and answer 412 `version_mismatch` ([2](README.md#concurrent-changes)).
 - [ ] Unknown request fields are ignored; changes within `v1` are backwards compatible ([2](README.md#paths-and-versions)).
 - [ ] Deprecations send `Deprecation` and `Sunset` and appear in the changelog ([2](README.md#versioning-and-deprecation)).
-- [ ] `POST` requests that may be retried accept `Idempotency-Key`: a repeat returns the first result, another body gives 422, a running request 409; keys are kept for 24 hours ([6](README.md#6-idempotency-and-retries)).
+- [ ] `POST` requests that may be retried accept `Idempotency-Key`, scoped to the caller with a method, path and body fingerprint: a repeat returns the first result with `Idempotent-Replayed: true`, another request gives 422, a running request 409 (or waits and replays); 5xx is not stored; keys are kept for 24 hours ([6](README.md#6-idempotency-and-retries)).
 - [ ] Responses with a person's data carry `Cache-Control: no-store`; cookie-authenticated changes are protected against CSRF ([2](README.md#requests-and-responses)).
 
 ## If the app supports single sign-on
 
 - [ ] Implements sign-in, linking, roles, sign-out and the settings names of the Business Suite contract, with its tests ([4](README.md#4-optional-openid-connect)).
-- [ ] Works with any OpenID Connect provider; provider-specific details are settings ([4](README.md#4-optional-openid-connect)).
+- [ ] Works with any OpenID Connect provider; provider-specific details are settings or documented ([4](README.md#4-optional-openid-connect)).
 - [ ] Without `OIDC_ISSUER` the app behaves exactly as before ([4](README.md#4-optional-openid-connect)).
 - [ ] Calls to other apps use the person's own access token from the server; tokens are never logged or sent to the browser ([4](README.md#4-optional-openid-connect)).
 
@@ -59,12 +60,14 @@ of the standard that explains it.
 ## If the app emits events or webhooks
 
 - [ ] Every event is CloudEvents 1.0 JSON with `source` `urn:jsp-it:<app id>:<installation id>`, `type` `fi.jsp-it.<app id>.<entity>.<action>.v1`, a UUID `id`, `time` in UTC, the resource id as `subject` and `datacontenttype` `application/json`, and validates against [`event.schema.json`](schemas/event.schema.json) ([5](README.md#event-envelope)).
-- [ ] Each event type and its `data` are documented; `data` holds no secrets and as little personal data as possible ([5](README.md#event-envelope)).
-- [ ] Webhooks are off by default and HTTPS only; each endpoint has its own secret and chosen event types ([5](README.md#webhook-delivery)).
-- [ ] Deliveries carry `webhook-id`, `webhook-timestamp` and `webhook-signature` (`v1,` HMAC-SHA256), and the app reproduces the [test vectors](test-vectors/webhook-signatures.json) ([5](README.md#webhook-delivery)).
-- [ ] 10-second timeout; 5xx and timeouts are retried with exponential backoff and jitter for about 24 hours with the same `webhook-id`; other responses are not retried ([5](README.md#webhook-delivery)).
-- [ ] Every attempt is in a delivery log that administrators can see, without secrets and with a retention period ([5](README.md#webhook-delivery)).
-- [ ] Outbound addresses are checked against server-side request forgery ([10](README.md#10-security-privacy-and-tenant-isolation)).
+- [ ] Each event type and its `data` are documented, with a JSON Schema per type; `data` holds no secrets and as little personal data as possible ([5](README.md#event-envelope)).
+- [ ] Events are stored in the same transaction as the change (outbox) ([5](README.md#event-envelope)).
+- [ ] Webhooks are off by default and HTTPS only, also for local addresses; each endpoint has its own secret and chosen event types; a test event can be sent ([5](README.md#webhook-delivery)).
+- [ ] Deliveries carry `webhook-id` (the event id), `webhook-timestamp` and `webhook-signature` (`v1,` HMAC-SHA256), and the app reproduces the [test vectors](test-vectors/webhook-signatures.json) ([5](README.md#webhook-delivery)).
+- [ ] 10-second timeout; 5xx and timeouts (and optionally 408 and 429) are retried with exponential backoff and jitter for about 24 hours with the same `webhook-id`; other responses are not retried ([5](README.md#webhook-delivery)).
+- [ ] Each delivery is in a log that administrators can see, with its attempts and last result, without secrets and with a retention period ([5](README.md#webhook-delivery)).
+- [ ] Outbound addresses are checked against server-side request forgery when connecting, after name resolution; private networks only with a setting ([10](README.md#10-security-privacy-and-tenant-isolation)).
+- [ ] Webhook secrets are encrypted at rest ([10](README.md#10-security-privacy-and-tenant-isolation)).
 
 ## If the app holds several organizations
 

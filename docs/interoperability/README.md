@@ -1,8 +1,11 @@
 # JSP-IT application interoperability standard
 
-**Status: Proposed.** Version 0.1.0, 2026-12-09. Nothing in this document is
-binding until a maintainer approves it in a reviewed pull request that changes
-the status to *Adopted* (see [Approval and changes](#approval-and-changes)).
+**Status: Adopted.** Version 1.0.0, 2026-12-11. New JSP-IT apps, and new
+integration features of existing apps, follow this standard. Existing apps
+adopt it one area at a time in their own reviewed pull requests (see
+[Approval and changes](#approval-and-changes)). Version 0.1.0 (2026-12-09) was
+the proposal; 1.0.0 is that proposal corrected against the first two apps
+that implement its API, event, webhook and idempotency rules.
 
 A lightweight set of conventions that lets JSP-IT applications work together
 while each one stays a separate product: its own repository, its own release
@@ -13,10 +16,13 @@ accessibility and protects tenants' data.
 
 The standard is built on what already works: the
 [JSP-IT Business Suite integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md)
-(contract version 1), which nine JSP-IT apps implement and test today. That
-contract is the **existing, tested profile** of this standard. Everything else
-here is **recommended for new apps** and for new features of existing apps, and
-is adopted one app and one area at a time.
+(contract version 1), which eleven JSP-IT server apps implement and test today.
+That contract is the **existing, tested profile** of this standard. The API,
+event, webhook and idempotency rules are implemented by two released apps,
+[equipment-checkout](https://github.com/JSP-IT/equipment-checkout) and
+[handover-log](https://github.com/JSP-IT/handover-log). Everything here is
+**required of new apps** for the areas they adopt, and is adopted by existing
+apps one app and one area at a time.
 
 ## Contents
 
@@ -48,7 +54,7 @@ is adopted one app and one area at a time.
 
 ## What exists today
 
-Checked on 2026-12-09 in the public repositories of the [JSP-IT](https://github.com/JSP-IT) account (default branches and latest releases).
+Checked on 2026-12-11 in the public repositories of the [JSP-IT](https://github.com/JSP-IT) account (default branches and latest releases).
 
 | App | Built with | Business Suite contract 1 |
 |---|---|---|
@@ -61,16 +67,19 @@ Checked on 2026-12-09 in the public repositories of the [JSP-IT](https://github.
 | [quotation-calculator](https://github.com/JSP-IT/quotation-calculator) | .NET | single sign-on, summary, feed, agenda, example data, export and import; reads the catalog of Price List Builder |
 | [business-calendar](https://github.com/JSP-IT/business-calendar) | browser app with an optional Node.js server | server mode: single sign-on, summary, feed, agenda, example data, export and import; reads the other apps' agendas |
 | [price-list-builder](https://github.com/JSP-IT/price-list-builder) | browser app with an optional Node.js server | server mode: single sign-on, summary, feed, agenda, example data, export and import, catalog endpoint |
-| [jsp-business-suite](https://github.com/JSP-IT/jsp-business-suite) | Go dashboard, Keycloak, Caddy | runs the nine apps above from their published images; the dashboard calls their endpoints |
+| [equipment-checkout](https://github.com/JSP-IT/equipment-checkout) | Go, htmx | single sign-on, summary, feed, agenda, example data, export and import; `/api/v1` with OpenAPI 3.1, CloudEvents webhooks, `Idempotency-Key` |
+| [handover-log](https://github.com/JSP-IT/handover-log) | .NET (Blazor) | single sign-on, summary, feed, agenda, example data, export and import; `/api/v1` with OpenAPI 3.1, CloudEvents webhooks, `Idempotency-Key` |
+| [cashflow-planner](https://github.com/JSP-IT/cashflow-planner) | browser app | runs in the suite as a browser app: no sign-in, its data stays in each person's browser; JSON backups |
+| [jsp-business-suite](https://github.com/JSP-IT/jsp-business-suite) | Go dashboard, Keycloak, Caddy | runs the eleven server apps and the browser app above from their published images; the dashboard calls their endpoints and gathers their exports into one encrypted package |
 
 The desktop and mobile apps [csv-excel-toolbox](https://github.com/JSP-IT/csv-excel-toolbox), [expense-calculator](https://github.com/JSP-IT/expense-calculator) and [stock-counter](https://github.com/JSP-IT/stock-counter) work offline with files; for them only the import and export, language and accessibility parts apply.
 
 What the portfolio **does not** have yet, and therefore what this standard does not claim works:
 
-- No app publishes an API under `/api/v1` or an OpenAPI document. Their APIs are documented in Markdown (for example [business-checklists' API reference](https://github.com/JSP-IT/business-checklists/blob/main/docs/api.md)).
-- No app emits CloudEvents or sends webhooks.
-- `Idempotency-Key` is implemented only by the Business Suite task endpoint (`POST /api/suite/tasks`).
-- The apps' export and import endpoints are released in each app. The suite dashboard that gathers them into one encrypted package, and the section of the suite contract that describes them, are still under review in the suite repository.
+- Only equipment-checkout and handover-log publish an API under `/api/v1` with an OpenAPI document, emit CloudEvents and send webhooks. The other apps' APIs are documented in Markdown (for example [business-checklists' API reference](https://github.com/JSP-IT/business-checklists/blob/main/docs/api.md)).
+- No receiver or client of those APIs and webhooks has been tested against them yet.
+- `Idempotency-Key` is implemented by those two `/api/v1` APIs and the Business Suite task endpoint (`POST /api/suite/tasks`).
+- No app holds several organizations in one installation.
 - Apps work with each other only inside the Business Suite, through the contract above, and only in the combinations that the suite tests.
 
 ## Requirement levels and conformance
@@ -93,7 +102,7 @@ These apply to every JSP-IT application, also to apps that never integrate.
 - With every integration setting empty, the app **MUST** work fully, exactly as a standalone product. Integration features that are not configured are hidden, not broken.
 - An app **MUST NOT** require a particular programming language, framework, database engine, cloud or hosting provider, or a commercial third-party service from the apps it integrates with.
 - Server apps **SHOULD** publish a multi-architecture (`linux/amd64`, `linux/arm64`) container image with OCI labels, as the [Business Suite contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md#container-image) describes, and **SHOULD** also document how to run without a container.
-- Settings come from environment variables; secrets **SHOULD** also be readable from a file (`<NAME>_FILE`). Integration settings keep the names of the Business Suite contract (`OIDC_ISSUER`, `OIDC_CLIENT_ID`, `SUITE_URL` and so on), whatever the app's framework.
+- Settings come from environment variables; secrets **SHOULD** also be readable from a file (`<NAME>_FILE`). Integration settings keep the names of the Business Suite contract (`OIDC_ISSUER`, `OIDC_CLIENT_ID`, `SUITE_URL` and so on), whatever the app's framework. The name of the app's own public address is the app's choice (`PUBLIC_URL`, `BASE_URL`, `APP_URL`), as the suite contract allows, and is documented.
 - An app **MUST** run at the root of its own host name and keep its own cookies; it **MUST NOT** depend on sharing a host, a cookie or a browser session with another app.
 - A failing or missing peer app **MUST NOT** break the app: calls to other apps have short timeouts (the suite uses 5 seconds), run in parallel where there are several, and one failure never hides the others.
 - Upgrades **MUST NOT** require upgrading another app at the same time. A new major version of an interface is offered next to the old one for at least one minor release of the app (see [versioning](#versioning-and-deprecation)).
@@ -111,7 +120,7 @@ This area applies when an app offers an API to other programs. Browser pages and
 ### OpenAPI
 
 - An app with a `/api/v1` API **MUST** describe it in an OpenAPI 3.1 document in its repository and **SHOULD** serve it at `/api/v1/openapi.json`. The document is linted in the app's CI and its examples are validated against its schemas.
-- Schemas use JSON Schema 2020-12 (the dialect of OpenAPI 3.1). Shared shapes refer to the schemas in [`schemas/`](schemas/) instead of copying them.
+- Schemas use JSON Schema 2020-12 (the dialect of OpenAPI 3.1). Shared shapes (errors, events, export envelopes) **MUST** match the schemas in [`schemas/`](schemas/); an app may refer to them or keep a copy that names the standard's version, and its tests validate against them.
 - [`openapi/example.yaml`](openapi/example.yaml) is a complete, linted example for a fictional app.
 
 ### Requests and responses
@@ -119,9 +128,31 @@ This area applies when an app offers an API to other programs. Browser pages and
 - JSON in UTF-8 (`application/json`), field names in `camelCase`, as in the Business Suite contract.
 - Dates are `YYYY-MM-DD`; timestamps are [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339): stored and sent in UTC (`Z`), except where a local time with its offset is the point (for example the suite feed). Time zones are IANA names (`Europe/Helsinki`).
 - Money and rates are decimal strings with a dot (`"42.50"`, `"25.5"`), with an ISO 4217 currency code; never binary floating point in transit.
-- Lists return `{"items": [...], "nextCursor": "..."}` with `limit` and an opaque `cursor`; `nextCursor` is `null` on the last page. Sorting is stable.
-- Errors are JSON as the apps already answer them: `{"error": "<code>", "message": "<text>"}`, with optional `detail` and `issues` ([`error.schema.json`](schemas/error.schema.json)). `error` is a stable snake_case code that is never translated; `message` follows `Accept-Language`.
-- Status codes: 400 invalid input, 401 missing or invalid credentials (with `WWW-Authenticate`), 403 no role for this, 404 not found or not visible to the caller, 409 conflict with the current state, 422 an `Idempotency-Key` reused with another body, 429 rate limited (with `Retry-After`), 5xx server failure.
+- Lists return `{"items": [...], "nextCursor": "..."}` with `limit` and an opaque `cursor`; `nextCursor` is `null` on the last page. Sorting is stable. The default `limit` is at most 100 and the largest allowed at most 500; both are documented.
+- Errors on `/api/v1` are a JSON object with `error` and `message`, and optional `detail` and `issues` ([`error.schema.json`](schemas/error.schema.json)). `error` is a stable snake_case code that is never translated; `message` follows `Accept-Language`. The body is `application/json`, or `application/problem+json` ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)) when it also has `error` and `message` as extension members. Clients read `error`, not the status alone. The Business Suite endpoints answer as the suite contract says.
+- Error codes come from this list when one fits; an app adds its own codes for its own domain and documents them:
+
+  | Code | Status | Meaning |
+  |---|---|---|
+  | `invalid_json` | 400 | The body is not valid JSON. |
+  | `validation` | 400 | A field is missing or invalid; `issues` says which. |
+  | `unauthorized` / `invalid_token` | 401 | No credentials, or a token that is not valid for this app. |
+  | `forbidden` / `insufficient_scope` | 403 | No role or scope for this. |
+  | `not_found` | 404 | Not found, or not visible to the caller. |
+  | `conflict` | 409 | Conflicts with the current state. |
+  | `idempotency_key_in_use` | 409 | A request with this key is still running. |
+  | `version_mismatch` | 412 | `If-Match` does not match the current version. |
+  | `too_large` | 413 | The body is too large. |
+  | `idempotency_key_reused` | 422 | The key was used with another request. |
+  | `rate_limited` | 429 | Too many requests; see `Retry-After`. |
+  | `unavailable` | 503 | A dependency, such as the sign-in provider, is unavailable. |
+  | `internal` | 500 | An unexpected failure. |
+
+- Status codes: 400 invalid input, 401 missing or invalid credentials (with `WWW-Authenticate`), 403 no role for this, 404 not found or not visible to the caller, 409 conflict with the current state, 412 a failed precondition, 413 too large, 422 an `Idempotency-Key` reused with another request, 429 rate limited (with `Retry-After`), 503 a dependency unavailable, other 5xx server failure. An app whose released `/api/v1` already answers validation errors with 422 keeps that status within `v1`, with the code `validation`.
+
+### Concurrent changes
+
+- A resource that people or programs may change at the same time **SHOULD** carry an integer `version` that starts at 1 and grows with every change. Responses for one resource send it also as `ETag: "<version>"`; a change **MAY** send `If-Match: "<version>"`, and a change whose version no longer matches answers 412 `version_mismatch` without changing anything.
 - Responses that contain a person's data carry `Cache-Control: no-store`.
 - Authentication for programs is a bearer token (see [OpenID Connect](#4-optional-openid-connect)) or the app's own API credential. Cookie-authenticated requests that change data **MUST** be protected against cross-site request forgery; bearer-token requests need no CSRF check.
 
@@ -150,7 +181,7 @@ A resource is identified globally by the pair (event `source`, resource id), for
 Single sign-on is optional. Without it an app keeps its own accounts, and every feature that does not need another app keeps working.
 
 - An app that supports single sign-on **MUST** do it as the [Business Suite contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md#sign-in) describes: [OpenID Connect](https://openid.net/specs/openid-connect-core-1_0.html) authorization code flow with PKCE (`S256`, [RFC 7636](https://www.rfc-editor.org/rfc/rfc7636)), `state` and `nonce`, discovery from `OIDC_ISSUER`, ID token validation (signature, `iss`, `aud`, `exp`, `nonce`), linking by `sub` and then by verified email, the same settings names, `AUTH_LOCAL_LOGIN`, and sign-out through the provider.
-- It **MUST** work with any standards-conforming OpenID Connect provider. The suite uses Keycloak (open source); a provider-specific detail, such as where the roles are in the token, **SHOULD** be a setting with the suite's value (`resource_access.<client id>.roles`) as the default.
+- It **MUST** work with any standards-conforming OpenID Connect provider. The suite uses Keycloak (open source); a provider-specific detail, such as where the roles are in the token, **MAY** be a setting with the suite's value (`resource_access.<client id>.roles`) as the default; an app that reads the roles only from there documents it.
 - APIs accept bearer access tokens whose `aud` contains the app's client id, and validate signature, `iss`, `exp` and `aud`. Roles come from the token; a person with no role in the app gets 403.
 - Calls between apps use the signed-in person's **own** access token, from the calling app's server, so every app applies its own permissions. Tokens stay on the server, are refreshed before they expire, and are never logged or sent to the browser. There are no shared secrets or all-powerful service accounts between apps. A background integration with no person present **MAY** use the OAuth 2.0 client credentials grant with a client that has only the roles it needs.
 
@@ -186,11 +217,12 @@ Every event is a [CloudEvents 1.0](https://github.com/cloudevents/spec/blob/v1.0
 }
 ```
 
-- `entity` and `action` are lowercase words joined with hyphens (`action-item`, `status-changed`). Common actions are `created`, `updated`, `deleted` and domain words such as `completed` or `renewed`.
+- `entity` and `action` are lowercase words joined with hyphens (`action-item`, `status-changed`, `checked-out`), never underscores. Common actions are `created`, `updated`, `deleted` and domain words such as `completed` or `renewed`.
 - The suffix `.v1` is the major version of the event's `data`. An incompatible change to `data` is a new type (`.v2`), sent next to the old one until receivers have moved.
-- `data` holds the resource as the app's API returns it, or a documented subset; a `deleted` event holds only `{"id": ...}`. It contains no secrets, and personal data only as far as a receiver needs it (prefer ids to names and email addresses). Each event type and its `data` are documented in the app's README or OpenAPI `webhooks`.
+- `data` holds the resource as the app's API returns it, a documented subset, or a documented object that wraps related resources (for example a handover and the follow-up that changed); a `deleted` event holds at least `{"id": ...}`. Each event type's `data` has a JSON Schema in the app's repository (for example `docs/events/<entity>.<action>.v1.schema.json`). `data` contains no secrets, and personal data only as far as a receiver needs it (prefer ids to names and email addresses). Each event type and its `data` are documented in the app's README or OpenAPI `webhooks`.
 - CloudEvents extension attributes **MAY** be added; receivers ignore the ones they do not know.
 - Events are delivered at least once and in no guaranteed order. Receivers deduplicate and, when order matters, compare `time` or fetch the resource's current state.
+- An app **SHOULD** store an event in the same database transaction as the change it describes (a transactional outbox) and send it afterwards, so that a crash never loses an event or announces a change that did not happen.
 
 Examples: [`event.record-created.json`](examples/event.record-created.json), [`event.record-deleted.json`](examples/event.record-deleted.json).
 
@@ -199,23 +231,26 @@ Examples: [`event.record-created.json`](examples/event.record-created.json), [`e
 Delivery follows [Standard Webhooks](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md) with symmetric signatures:
 
 - **Off by default.** No event leaves the app until an administrator adds an endpoint and chooses its event types.
-- **HTTPS only.** Endpoint URLs **MUST** use `https`; redirects are not followed.
-- **Headers:** `webhook-id` (the message id, the same on every retry), `webhook-timestamp` (seconds since the Unix epoch, of this attempt) and `webhook-signature`.
-- **Signature:** `v1,<base64 of HMAC-SHA256 over "<webhook-id>.<webhook-timestamp>.<body>">`, computed over the exact bytes of the body that is sent. The key is a **per-endpoint secret** of 24 to 64 random bytes, shown to the administrator once as `whsec_` followed by its base64. While a secret is being rotated, the header holds both signatures separated by a space.
+- **HTTPS only.** Endpoint URLs **MUST** use `https`, also for local addresses; redirects are not followed. Addresses are checked against server-side request forgery when the connection is made (see [section 10](#10-security-privacy-and-tenant-isolation)).
+- **Headers:** `webhook-id` (the message id, the same on every retry; it **SHOULD** be the CloudEvent `id`), `webhook-timestamp` (seconds since the Unix epoch, of this attempt) and `webhook-signature`.
+- **Signature:** `v1,<base64 of HMAC-SHA256 over "<webhook-id>.<webhook-timestamp>.<body>">`, computed over the exact bytes of the body that is sent. The key is a **per-endpoint secret** of 24 to 64 random bytes, shown to the administrator once as `whsec_` followed by its base64. An app **MAY** offer a rotation period during which the header holds the signatures of the old and the new secret separated by a space; otherwise a new secret replaces the old one at once, and the administrator is told so.
 - **Timeout:** 10 seconds per attempt.
-- **Retries:** a 2xx response is delivered. A 5xx response or a timeout (including a connection failure) is retried with exponential backoff and random jitter for about 24 hours, with the same `webhook-id`; for example after about 5 s, 1 min, 5 min, 30 min, 2 h, 6 h and 15 h, each ±20 %. Other responses are not retried; an app **MAY** turn off an endpoint that answers `410 Gone`.
-- **Delivery log:** every attempt is logged per endpoint (time, event type, `webhook-id`, response status or error, duration), visible to administrators, without the secret and kept for a limited time (for example 30 days).
+- **Retries:** a 2xx response is delivered. A 5xx response or a timeout (including a connection failure) is retried with exponential backoff and random jitter for about 24 hours, with the same `webhook-id`; for example after about 5 s, 1 min, 5 min, 30 min, 2 h, 6 h and 15 h, each ±20 %. 408 and 429 **MAY** be retried too, honouring `Retry-After`. Other responses are not retried; an app **MAY** turn off an endpoint that answers `410 Gone`.
+- **Delivery log:** each delivery is logged per endpoint (event type, `webhook-id`, number of attempts, time and result of the last attempt: status or error, and its duration), visible to administrators, without the secret and kept for a limited time (for example 30 days).
+- **Test event:** an administrator can send a test event of type `fi.jsp-it.<app id>.webhook.test.v1`, with the endpoint id as `subject`, to check an endpoint.
 - **Receivers** verify the signature with a constant-time comparison, reject a `webhook-timestamp` more than 5 minutes from their clock, deduplicate on `webhook-id`, answer 2xx quickly and do the work afterwards.
 
 The [signature test vectors](test-vectors/webhook-signatures.json) give exact inputs and results for signing and verification; they match the Standard Webhooks reference library. The [OpenAPI example](openapi/example.yaml) documents a webhook with OpenAPI's `webhooks`.
 
 ## 6. Idempotency and retries
 
-- A `POST` (or other non-idempotent request) that a client may retry **MUST** accept the `Idempotency-Key` header, as the Business Suite task endpoint already does: a value matching `^[A-Za-z0-9_.:-]{1,80}$`, scoped to the caller (person or client) and the endpoint.
-- A repeated key with the same body returns the result of the first request without doing the work again; the suite answers the repeat with 200 instead of 201, and new APIs do the same. The same key with a different body answers 422 `idempotency_key_reused`; a key whose first request is still running answers 409 `idempotency_key_in_use`.
+- A `POST` (or other non-idempotent request) that a client may retry **MUST** accept the `Idempotency-Key` header, as the Business Suite task endpoint already does. Servers accept every value matching `^[A-Za-z0-9_.:-]{1,80}$` (and **MAY** accept more); clients send only such values.
+- Keys are scoped to the caller (person or client). The server stores a fingerprint of the method, the path and the body with the key, so the same key with another request, also on another endpoint, answers 422 `idempotency_key_reused`.
+- A repeated key with the same request returns the stored response of the first request without doing the work again, with the header `Idempotent-Replayed: true`. The repeat answers 200 (as the suite does) or the first request's status; clients treat both as success. 2xx and 4xx responses are stored and replayed; 5xx responses are not, so the request can be retried.
+- A key whose first request is still running answers 409 `idempotency_key_in_use`; a server **MAY** instead wait for the first request and replay its result.
 - Keys are kept for at least 24 hours, which covers the webhook retry window. Keys derived from the source make retries safe across restarts, for example `meeting-minutes:action:<action id>:<app>` in the suite.
 - `GET`, `PUT` and `DELETE` are idempotent by definition and need no key. Deleting something already gone answers 404; the result for the client is the same.
-- Clients retry only idempotent requests or requests with an `Idempotency-Key`, on timeouts, connection failures, 429 and 5xx, with exponential backoff, jitter and a limit, honouring `Retry-After`. They never retry 400, 401, 403, 404, 409 or 422 unchanged.
+- Clients retry only idempotent requests or requests with an `Idempotency-Key`, on timeouts, connection failures, 429, 503 and other 5xx, with exponential backoff, jitter and a limit, honouring `Retry-After`. They also retry 409 `idempotency_key_in_use` after a delay. They never retry 400, 401, 403, 404, 412, 422 or another 409 unchanged.
 - See also the IETF draft [The Idempotency-Key HTTP Header Field](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/); where it differs, this section is what JSP-IT apps do.
 
 ## 7. Data import and export
@@ -242,7 +277,9 @@ A complete export is one JSON document with a versioned envelope ([`export-docum
 - `format` names the format and starts with the app id; `formatVersion` is an integer that starts at 1 and grows only with an incompatible change. Readers refuse a newer `formatVersion` than they know and keep reading older ones.
 - The Business Suite's per-app export (`<app id>-suite-export`, [`suite-app-export.schema.json`](schemas/suite-app-export.schema.json)) and its whole-suite package (`jsp-it-business-suite-export`) are profiles of this envelope, and a new app's export **SHOULD** follow the suite's rules: records keep their ids; people are listed in `users` and referred to by `ref`; the same data gives the same document apart from `exportedAt`; import is all or nothing, checks everything before writing anything, matches people by email and refuses an installation that is not empty.
 - An export **MUST NOT** contain passwords or their hashes, sessions, single sign-on subjects, API keys, webhook secrets or other credentials, nor example data.
-- The backups of Business Calendar and Price List Builder (`business-calendar-backup`, `price-list-builder-backup`) carry their version in a field named `version`. They keep it; new formats use `formatVersion`.
+- "The same document" in a round trip means: the same apart from `exportedAt`, the user `ref`s (which are per document), and the records that the importing installation writes about the import itself (such as its audit entry). An app's tests document these normalizations.
+- Amounts in exports are decimal strings, or integers in a documented minor unit (cents, basis points); never binary floating point.
+- The backups of Business Calendar and Price List Builder (`business-calendar-backup`, `price-list-builder-backup`) carry their version in a field named `version`. They keep it. New formats use `formatVersion`; Cashflow Planner's backup, which started with `version`, writes both and reads either.
 - An export contains personal data. Apps send it only to administrators, over HTTPS, with `Cache-Control: no-store`; the suite encrypts its package with [age](https://age-encryption.org) to a passphrase, and a tool that stores or sends exports **SHOULD** encrypt them too.
 
 ### Files for people
@@ -253,7 +290,7 @@ A complete export is one JSON document with a versioned envelope ([`export-docum
 
 ## 8. Finnish and English
 
-- Every user-facing app **MUST** be complete in Finnish and English: every page, message, email, PDF and CSV heading. A missing translation is a bug; tests compare the keys of the two languages.
+- Every user-facing app **MUST** be complete in Finnish and English: every page, message, email, PDF and CSV heading, and the `message` of API errors. A missing translation is a bug; tests (or the type checker, where the translations are typed) compare the keys of the two languages.
 - Language tags are BCP 47 primary subtags: `fi` and `en`. A person's choice is stored with their account (`locale`) and wins over the browser's `Accept-Language`; the installation has a default language. APIs choose the language of labels and messages from `Accept-Language`.
 - Codes, ids, event types, field names and enum values are language-neutral and never translated; translated text appears only in fields meant for people (`label`, `title`, `message`).
 - Dates, times, numbers and currency are formatted with the platform's locale support (CLDR), not by hand. Finnish: `9.12.2026`, `klo 10.00`, `1 234,50 €`, weeks start on Monday. Data in APIs, events and exports stays in the neutral formats of [section 2](#requests-and-responses).
@@ -283,8 +320,8 @@ Common UI conventions, so that the apps feel like one family without sharing cod
 - **Tenant isolation.** Each installation's data belongs to one organization (see [Identifiers](#3-identifiers)). An app that holds several organizations **MUST** take the organization from the authenticated caller, never from a request field; **MUST** scope every query, export, event, webhook endpoint, file and cache to it; and **MUST** answer 404 for another organization's resources. Tests cover reading, changing, listing, exporting and receiving events across organizations.
 - **Least privilege.** Authorization is checked on the server for every request, from the caller's role in this app. An app never trusts another app's answer for its own permissions.
 - **Untrusted input.** Answers from other apps, webhook bodies and imported documents are untrusted: check types, lengths and references; escape text; link only `http` and `https` addresses.
-- **Outbound requests.** Webhook endpoints and other configured addresses **SHOULD** be checked against server-side request forgery: no loopback, link-local or cloud metadata addresses, and private networks only when an administrator allows them.
-- **Secrets.** Client secrets, webhook secrets and keys come from settings or files, are stored only where needed (webhook secrets so that the app can sign), are never logged, exported or sent to the browser, and can be rotated.
+- **Outbound requests.** Webhook endpoints and other configured addresses **MUST** be checked against server-side request forgery when the connection is made, after name resolution: no loopback, link-local, cloud metadata or other special addresses, and private networks only when an administrator allows them with a documented setting.
+- **Secrets.** Client secrets, webhook secrets and keys come from settings or files, are stored only where needed (webhook secrets so that the app can sign), are never logged, exported or sent to the browser, and can be rotated. Stored webhook secrets **SHOULD** be encrypted at rest with a key kept outside the database.
 - **Transport.** HTTPS in production, `Secure`, `HttpOnly` and `SameSite` cookies, and the security headers the apps already set.
 - **Privacy.** Collect and send only the personal data a feature needs; events prefer ids to names and addresses; delivery logs and other logs have a retention period; example data uses addresses under `demo.invalid` that can never sign in. An app sends nothing to third parties (telemetry, analytics, fonts from a CDN) unless an administrator turns it on.
 - **Supply chain and disclosure.** Each repository has a `SECURITY.md` for private vulnerability reports, pinned dependencies with license checks, and CI. This organization's opt-in [dependency review](../dependency-review.md) and [release readiness](../release-readiness.md) workflows can help.
@@ -311,8 +348,9 @@ python3 -m venv .venv
 An app that adopts an area adds tests of its own, at least:
 
 - **API:** the OpenAPI document is linted and its examples validated; responses of the running app validate against it; unknown request fields are ignored.
-- **Events and webhooks:** every emitted event validates against [`event.schema.json`](schemas/event.schema.json) and the type's `data` schema; the app signs the test vectors' inputs to the same signatures; retries keep `webhook-id`; 4xx is not retried; nothing is sent while no endpoint is enabled; secrets never appear in logs or exports.
-- **Idempotency:** a repeated key returns the first result once; a different body with the same key gives 422; concurrent requests with one key create one resource.
+- **Events and webhooks:** every emitted event validates against [`event.schema.json`](schemas/event.schema.json) and the type's `data` schema; the app signs the test vectors' inputs to the same signatures; retries keep `webhook-id`; 4xx is not retried; nothing is sent while no endpoint is enabled; `http` and local or private addresses are refused; secrets never appear in logs or exports.
+- **Idempotency:** a repeated key returns the first result once, with `Idempotent-Replayed: true`; a different request with the same key gives 422; concurrent requests with one key create one resource.
+- **Concurrent changes:** a stale `If-Match` answers 412 `version_mismatch` and changes nothing.
 - **Export and import:** a round trip (export, import into an empty installation, export again) gives the same document apart from `exportedAt`; a newer `formatVersion` is refused; nothing is written on an invalid document.
 - **Single sign-on:** the tests of the [Business Suite contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md#testing), with a test key set and no network.
 - **Tenant isolation** (multi-organization apps): every endpoint, export and event is checked with two organizations.
@@ -334,7 +372,8 @@ Two apps are said to be compatible only after a test has run them together, as t
 
 ## Approval and changes
 
-- **Status values:** *Proposed* (this version: open for review, not binding), *Adopted* (approved; new JSP-IT apps follow it), *Superseded*.
+- **Status values:** *Proposed* (open for review, not binding), *Adopted* (approved; new JSP-IT apps follow it; this version), *Superseded*.
+- **History:** 0.1.0 (2026-12-09) proposed. 1.0.0 (2026-12-11) adopted, corrected against equipment-checkout and handover-log: an error code list and `application/problem+json` with `error` and `message`; 412, 413 and 503; `ETag`/`If-Match` for concurrent changes; limits for `limit`; `data` wrappers and event schemas in the app; a transactional outbox; `webhook-id` as the event id; optional secret rotation period; 408 and 429 retries; per-delivery logs; the test event; SSRF checks as a **MUST**; the idempotency fingerprint, `Idempotent-Replayed` and the replay status; round-trip normalizations and integer minor units in exports; the role claim path as a **MAY**.
 - **Approval** needs a human maintainer's review and approval of a pull request in this repository that changes the status line at the top. Automated checks passing is not approval. Merging does not change any app; each app adopts the standard in its own reviewed pull requests.
 - **Changes** go through pull requests with the CI checks passing. The standard uses semantic versioning: a change that would make a conforming app non-conforming is a new major version, and existing apps get time to move.
 - **Rules that must not drift:** the event envelope, the webhook delivery rules, `Idempotency-Key`, `/api/v1` with OpenAPI 3.1 and the `{format, formatVersion}` export envelope are what lets one client or receiver work with every JSP-IT app. Change them only in a new major version.
@@ -344,5 +383,5 @@ Two apps are said to be compatible only after a test has run them together, as t
 
 - The standard describes conventions; it is not a certification. Passing these checks shows that documents have the right shape, not that two apps work together.
 - The schemas of the Business Suite contract are derived from its text and the apps' behaviour, and are informative.
-- Only the Business Suite contract has been tested across apps. The API, event, webhook and idempotency rules for new APIs have no implementation in a released JSP-IT app yet; the first implementations may show that a rule needs to change before the standard is adopted.
+- Only the Business Suite contract has been tested across apps. The API, event, webhook and idempotency rules have two released implementations, but no client or receiver has been tested against them; the first real integration may show that a rule needs a clarification (a minor version) or a change (a major version).
 - Accessibility targets are not an audit result, and the standard says nothing about legal compliance of any app.
